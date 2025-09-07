@@ -1,0 +1,189 @@
+#include "servidor.h"
+#include <commons/error.h>
+//utils del tp0
+t_log* logger;
+int iniciar_servidor(int puerto, t_log* logger) {
+    int err;
+    int socket_servidor;
+    struct addrinfo hints, *servinfo;
+
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_flags = AI_PASSIVE;
+
+    char puerto_str[6];
+    snprintf(puerto_str, sizeof(puerto_str), "%d", puerto);
+    err = getaddrinfo(NULL, puerto_str, &hints, &servinfo);
+
+    if (err != 0) {
+        log_error(logger, "No se pudo crear el socket del servidor");
+        abort();
+    }
+
+    socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
+    err = setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEPORT, &(int){1}, sizeof(int));
+    if (err == -1) {
+        log_error(logger, "No se pudo liberar un puerto");
+        abort();
+    }
+
+    err = bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen);
+    if (err == -1) {
+        log_error(logger, "No se pudo hacer bind");
+        abort();
+    }
+
+    err = listen(socket_servidor, SOMAXCONN);
+    if (err == -1) {
+        log_error(logger, "No se pudieron escuchar las conexiones entrantes");
+        abort();
+    }
+
+    freeaddrinfo(servinfo);
+    log_trace(logger, "Listo para escuchar a mi cliente en puerto %d", puerto);
+    return socket_servidor;
+}
+
+
+int recibir_operacion(int socket_cliente) {
+    int cod_op;
+    if (recv(socket_cliente, &cod_op, sizeof(int), MSG_WAITALL) > 0)
+        return cod_op;
+    else {
+        close(socket_cliente);
+        return -1;
+    }
+}
+
+void* recibir_buffer(int* size, int socket_cliente) {
+    void* buffer;
+    recv(socket_cliente, size, sizeof(int), MSG_WAITALL);
+    buffer = malloc(*size);
+    recv(socket_cliente, buffer, *size, MSG_WAITALL);
+    return buffer;
+}
+
+void recibir_mensaje(int socket_cliente, t_log* logger) {
+    int size;
+    char* buffer = recibir_buffer(&size, socket_cliente);
+    log_info(logger, "Me llegó el mensaje %s", buffer);
+    free(buffer);
+}
+
+char* recibir_mensaje_con_respuesta(int socket_cliente, t_log* logger) {
+    int size;
+    char* buffer = recibir_buffer(&size, socket_cliente);
+    if (buffer == NULL) {
+        return NULL;
+    }
+    
+    char* mensaje = malloc(size);
+    memcpy(mensaje, buffer, size);
+    free(buffer);
+    
+    return mensaje;
+}
+
+t_list* recibir_paquete(int socket_cliente) {
+    int size;
+	int desplazamiento = 0;
+	void * buffer;
+	t_list* valores = list_create();
+	int tamanio;
+
+	buffer = recibir_buffer(&size, socket_cliente);
+	while(desplazamiento < size)
+	{
+		memcpy(&tamanio, buffer + desplazamiento, sizeof(int));
+		desplazamiento+=sizeof(int);
+		char* valor = malloc(tamanio);
+		memcpy(valor, buffer+desplazamiento, tamanio);
+		desplazamiento+=tamanio;
+		list_add(valores, valor);
+        
+    }
+    
+    free(buffer);
+    return valores;
+}
+
+void iterator(char* value) {
+	// Usar printf temporalmente para evitar el problema con logger global
+	printf("Valor recibido: %s\n", value);
+}
+
+
+/*void* atender_cliente(void* fd_conexion_ptr) {
+    int cliente_fd = *((int*)fd_conexion_ptr);
+    free(fd_conexion_ptr);
+
+    t_list* lista;
+	while (1) {
+		int cod_op = recibir_operacion(cliente_fd);
+		switch (cod_op) {
+		case MENSAJE:
+			recibir_mensaje(cliente_fd, logger);
+			break;
+		case PAQUETE:
+			lista = recibir_paquete(cliente_fd);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
+		case -1:
+			log_error(logger, "el cliente se desconecto. Terminando servidor");
+			break;
+		default:
+			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			break;
+		}
+	}
+    return NULL;
+}*/
+void* atender_cliente(void* fd_conexion_ptr) {
+    int cliente_fd = *((int*)fd_conexion_ptr);
+    free(fd_conexion_ptr);
+
+    t_list* lista;
+    while (1) {
+        int cod_op = recibir_operacion(cliente_fd);
+        switch (cod_op) {
+        case MENSAJE:
+            recibir_mensaje(cliente_fd, logger);
+            break;
+        case PAQUETE:
+            lista = recibir_paquete(cliente_fd);
+            log_info(logger, "Me llegaron los siguientes valores:\n");
+            list_iterate(lista, (void*) iterator);
+            // Liberar la lista y sus elementos después de usarla
+            list_destroy_and_destroy_elements(lista, free);
+            break;
+        case -1:
+            log_error(logger, "el cliente se desconecto. Terminando servidor");
+            close(cliente_fd); // Cerrá el socket del cliente
+            return NULL;       // Salí del thread
+        default:
+            log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+            break;
+        }
+    }
+    return NULL;
+}
+
+
+
+int esperar_cliente(int socket_servidor, t_log* logger) {
+    while (1) {
+        pthread_t thread;
+        int *fd_conexion_ptr = malloc(sizeof(int));
+        *fd_conexion_ptr = accept(socket_servidor, NULL, NULL);
+        log_info(logger, "Se conectó un cliente!");
+        pthread_create(&thread,
+                        NULL,
+                        (void*) atender_cliente,
+                        fd_conexion_ptr);
+        pthread_detach(thread);
+        //return socket_servidor;
+    }
+}
+
