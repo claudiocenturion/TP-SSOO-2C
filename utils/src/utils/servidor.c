@@ -1,7 +1,11 @@
 #include "servidor.h"
 #include <commons/error.h>
 //utils del tp0
-t_log* logger;
+typedef struct {
+    int cliente_fd;
+    t_log* unLogger;
+} argumentos_hilo;
+
 int iniciar_servidor(int puerto, t_log* logger) {
     int err;
     int socket_servidor;
@@ -140,9 +144,12 @@ void iterator(char* value) {
 	}
     return NULL;
 }*/
-void* atender_cliente(void* fd_conexion_ptr) {
-    int cliente_fd = *((int*)fd_conexion_ptr);
-    free(fd_conexion_ptr);
+void* atender_cliente(void* args_ptr) {
+    argumentos_hilo* args = (argumentos_hilo*) args_ptr;
+    int cliente_fd = args->cliente_fd;
+    t_log* logger = args->unLogger;
+
+    free(args); 
 
     t_list* lista;
     while (1) {
@@ -155,15 +162,14 @@ void* atender_cliente(void* fd_conexion_ptr) {
             lista = recibir_paquete(cliente_fd);
             log_info(logger, "Me llegaron los siguientes valores:\n");
             list_iterate(lista, (void*) iterator);
-            // Liberar la lista y sus elementos después de usarla
             list_destroy_and_destroy_elements(lista, free);
             break;
         case -1:
-            log_error(logger, "el cliente se desconecto. Terminando servidor");
-            close(cliente_fd); // Cerrá el socket del cliente
-            return NULL;       // Salí del thread
+            log_error(logger, "El cliente se desconectó. Terminando servidor");
+            close(cliente_fd);
+            return NULL;
         default:
-            log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+            log_warning(logger,"Operación desconocida. No quieras meter la pata");
             break;
         }
     }
@@ -171,19 +177,20 @@ void* atender_cliente(void* fd_conexion_ptr) {
 }
 
 
-
 int esperar_cliente(int socket_servidor, t_log* logger) {
     while (1) {
-        pthread_t thread;
-        int *fd_conexion_ptr = malloc(sizeof(int));
-        *fd_conexion_ptr = accept(socket_servidor, NULL, NULL);
+        int cliente_fd = accept(socket_servidor, NULL, NULL);
         log_info(logger, "Se conectó un cliente!");
+
+        argumentos_hilo* args = malloc(sizeof(argumentos_hilo));
+        args->cliente_fd = cliente_fd;
+        args->unLogger = logger;
+
+        pthread_t thread;
         pthread_create(&thread,
-                        NULL,
-                        (void*) atender_cliente,
-                        fd_conexion_ptr);
+                       NULL,
+                       atender_cliente,
+                       (void*) args);
         pthread_detach(thread);
-        //return socket_servidor;
     }
 }
-
