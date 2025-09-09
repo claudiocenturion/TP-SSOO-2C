@@ -187,10 +187,7 @@ int esperar_cliente(int socket_servidor, t_log* logger) {
         args->unLogger = logger;
 
         pthread_t thread;
-        pthread_create(&thread,
-                       NULL,
-                       atender_cliente,
-                       (void*) args);
+        pthread_create(&thread, NULL, atender_cliente, (void*) args);
         pthread_detach(thread);
     }
 }
