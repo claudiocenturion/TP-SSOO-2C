@@ -31,12 +31,29 @@ int main(int argc, char* argv[]){
 
     conexion = crear_conexion(IP_MASTER, PUERTO_MASTER);
   
-    
-    paquete(conexion);
+    int32_t cod_op = QUERY;   // 2
+    int32_t handshake = 2;
 
-    
+    // primero mando el código de operación
+    send(conexion, &cod_op, sizeof(int32_t), 0);
 
-    terminar_programa(conexion, logger, config);
+    // después mando el valor de handshake
+    send(conexion, &handshake, sizeof(int32_t), 0);
+
+    // ahora espero la respuesta del servidor
+    int32_t result;
+    recv(conexion, &result, sizeof(int32_t), MSG_WAITALL);
+
+    if (result == 0) {
+        log_info(logger, "Handshake OK");
+    } else {
+        log_error(logger, "Handshake ERROR");
+    }
+
+    enviar_mensaje(archivo_query, conexion);
+    close(conexion);
+    log_destroy(logger);
+    config_destroy(config);
     
     return 0;
 }

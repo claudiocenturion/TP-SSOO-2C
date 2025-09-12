@@ -75,6 +75,15 @@ void recibir_mensaje(int socket_cliente, t_log* logger) {
     free(buffer);
 }
 
+void recibir_path(int socket_query, int socket_worker ,t_log* logger) {
+    int size;
+    char* buffer = recibir_buffer(&size, socket_query);
+    send(socket_worker,buffer, size ,0);
+    log_info(logger, "Me llegó el mensaje %s", buffer);
+    free(buffer);
+}
+
+
 char* recibir_mensaje_con_respuesta(int socket_cliente, t_log* logger) {
     int size;
     char* buffer = recibir_buffer(&size, socket_cliente);
@@ -118,33 +127,60 @@ void iterator(char* value) {
 }
 
 
-/*void* atender_cliente(void* fd_conexion_ptr) {
-    int cliente_fd = *((int*)fd_conexion_ptr);
-    free(fd_conexion_ptr);
+void* atender_cliente(void* args_ptr) {
+    argumentos_hilo* args = (argumentos_hilo*) args_ptr;
+    int cliente_fd = args->cliente_fd;
+    t_log* logger = args->unLogger;
+
+    free(args); 
+
+    // --- HANDSHAKE ---
+    size_t bytes;
+    int32_t handshake;
+    int32_t resultOk = 0;
+    int32_t resultError = -1;
+
+    bytes = recv(cliente_fd, &handshake, sizeof(int32_t), MSG_WAITALL);
+    if (bytes != sizeof(int32_t) || handshake != 2) {
+        log_error(logger, "Handshake fallido con el cliente");
+        bytes = send(cliente_fd, &resultError, sizeof(int32_t), 0);
+        close(cliente_fd);
+        return NULL;
+    }
+    bytes = send(cliente_fd, &resultOk, sizeof(int32_t), 0);
+    log_info(logger, "Handshake exitoso con el cliente");
 
     t_list* lista;
-	while (1) {
-		int cod_op = recibir_operacion(cliente_fd);
-		switch (cod_op) {
-		case MENSAJE:
-			recibir_mensaje(cliente_fd, logger);
-			break;
-		case PAQUETE:
-			lista = recibir_paquete(cliente_fd);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
-			break;
-		case -1:
-			log_error(logger, "el cliente se desconecto. Terminando servidor");
-			break;
-		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
-			break;
-		}
-	}
+    while (1) {
+        int cod_op = recibir_operacion(cliente_fd);
+        switch (cod_op) {
+        case MENSAJE:
+            recibir_mensaje(cliente_fd, logger);
+            break;
+        case PAQUETE:
+            lista = recibir_paquete(cliente_fd);
+            log_info(logger, "Me llegaron los siguientes valores:\n");
+            list_iterate(lista, (void*) iterator);
+            list_destroy_and_destroy_elements(lista, free);
+            break;
+        case QUERY:
+            log_info(logger, "Recibí QUERY");
+            break;
+        case QUERY_PATH:
+            recibir_path(cliente_fd, logger);
+            break;
+        case -1:
+            log_error(logger, "El cliente se desconectó. Terminando servidor");
+            close(cliente_fd);
+            return NULL;
+        default:
+            log_warning(logger,"Operación desconocida. No quieras meter la pata");
+            break;
+        }
+    }
     return NULL;
-}*/
-void* atender_cliente(void* args_ptr) {
+}
+/*void* atender_cliente(void* args_ptr) {
     argumentos_hilo* args = (argumentos_hilo*) args_ptr;
     int cliente_fd = args->cliente_fd;
     t_log* logger = args->unLogger;
@@ -164,6 +200,27 @@ void* atender_cliente(void* args_ptr) {
             list_iterate(lista, (void*) iterator);
             list_destroy_and_destroy_elements(lista, free);
             break;
+
+        case QUERY:
+            size_t bytes;
+            int32_t handshake;
+            int32_t resultOk = 0;
+            int32_t resultError = -1;
+            bytes = recv(cliente_fd, &handshake, sizeof(int32_t), MSG_WAITALL);
+                if (bytes != sizeof(int32_t) || handshake != 2) {
+                log_error(logger, "Handshake fallido con el cliente");
+                bytes = send(cliente_fd, &resultError, sizeof(int32_t), 0);
+                close(cliente_fd);
+                return NULL;
+            }
+            bytes = send(cliente_fd, &resultOk, sizeof(int32_t), 0);
+            log_info(logger, "Handshake exitoso con QUERY");
+            break;
+
+        case QUERY_PATH:
+            recibir_mensaje(cliente_fd, logger);
+            break;
+
         case -1:
             log_error(logger, "El cliente se desconectó. Terminando servidor");
             close(cliente_fd);
@@ -174,7 +231,7 @@ void* atender_cliente(void* args_ptr) {
         }
     }
     return NULL;
-}
+}*/
 
 
 int esperar_cliente(int socket_servidor, t_log* logger) {

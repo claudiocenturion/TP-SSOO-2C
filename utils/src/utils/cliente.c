@@ -58,7 +58,25 @@ void enviar_mensaje(char* mensaje, int socket_cliente)
 	eliminar_paquete(paquete);
 }
 
+void enviar_path(char* mensaje, int socket_cliente)
+{
+	t_paquete* paquete = malloc(sizeof(t_paquete));
 
+	paquete->codigo_operacion = 6;
+	paquete->buffer = malloc(sizeof(t_buffer));
+	paquete->buffer->size = strlen(mensaje) + 1;
+	paquete->buffer->stream = malloc(paquete->buffer->size);
+	memcpy(paquete->buffer->stream, mensaje, paquete->buffer->size);
+
+	int bytes = paquete->buffer->size + 2*sizeof(int);
+
+	void* a_enviar = serializar_paquete(paquete, bytes);
+
+	send(socket_cliente, a_enviar, bytes, 0);
+
+	free(a_enviar);
+	eliminar_paquete(paquete);
+}
 void crear_buffer(t_paquete* paquete)
 {
 	paquete->buffer = malloc(sizeof(t_buffer));
@@ -179,14 +197,18 @@ void paquete(int conexion)
 	// ¡No te olvides de liberar las líneas y el paquete antes de regresar!
 	eliminar_paquete(paquete);
 }
+static void conexion_destroy(void * fd){
+	int conexion = (*(int*)fd);
+	close(conexion);
+	free(fd);
+}
 
-void terminar_programa(int conexion, t_log* logger, t_config* config)
+void terminar_programa(t_list* conexiones, t_log* logger, t_config* config)
 {
-	/* Y por ultimo, hay que liberar lo que utilizamos (conexion, log y config) 
-	  con las funciones de las commons y del TP mencionadas en el enunciado */
 	log_destroy(logger);
 	config_destroy(config);
-	liberar_conexion(conexion);
+	//liberar_conexion(conexion);
+	list_destroy_and_destroy_elements(conexiones,conexion_destroy);
 
 	printf("\nCLIENTE CERRADO !!!\n");
 }

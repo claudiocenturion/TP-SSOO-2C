@@ -18,7 +18,8 @@ typedef enum {
     QUERY,
     WORKER,
     STORAGE,
-    MASTER
+    MASTER,
+    QUERY_PATH
 } op_code;
 
 typedef struct {
@@ -40,8 +41,9 @@ t_paquete* crear_paquete(void);
 void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
 t_log* iniciar_logger(char* nombre_log, char * nombre_process, int level);
 t_config* iniciar_config(char* config_file);
-void terminar_programa(int conexion, t_log* logger, t_config* config);
+void terminar_programa(t_list *conexiones, t_log* logger, t_config* config);
 int level_del_log(char * level);
 void leer_consola(t_log* logger);
 void paquete(int conexion);
+void enviar_path(char* mensaje, int socket_cliente);
 #endif
