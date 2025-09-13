@@ -38,7 +38,7 @@ int main(int argc, char* argv[]){
     send(conexion, &cod_op, sizeof(int32_t), 0);
 
     // después mando el valor de handshake
-    send(conexion, &handshake, sizeof(int32_t), 0);
+    //send(conexion, &handshake, sizeof(int32_t), 0);
 
     // ahora espero la respuesta del servidor
     int32_t result;
@@ -50,7 +50,9 @@ int main(int argc, char* argv[]){
         log_error(logger, "Handshake ERROR");
     }
 
-    enviar_mensaje(archivo_query, conexion);
+    enviar_path(archivo_query, conexion);
+
+    paquete(conexion);
     close(conexion);
     log_destroy(logger);
     config_destroy(config);

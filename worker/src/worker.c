@@ -47,7 +47,7 @@ int main(int argc, char* argv[]) {
     send(*conexion_master, &cod_op, sizeof(int32_t), 0);
 
     // después mando el valor de handshake
-    send(*conexion_master, &handshake, sizeof(int32_t), 0);
+    //send(*conexion_master, &handshake, sizeof(int32_t), 0);
 
     // ahora espero la respuesta del servidor
     int32_t result;
@@ -59,7 +59,12 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Handshake ERROR");
     }
     paquete(*conexion_master);
-    paquete(*conexion_storage);
+    //paquete(*conexion_storage);
+
+    int size;
+    char* path = recibir_buffer(&size, *conexion_master);
+    log_info(logger, "Path recibido de QUERY: %s", path);
+
 
     t_list* lista_conexiones = list_create();
 
