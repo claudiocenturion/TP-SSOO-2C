@@ -1,6 +1,23 @@
 #include <utils/servidor.h>
 #include <utils/cliente.h>
 
+
+
+t_list * lista_workers;
+t_list * lista_querys;
+
+int id=0;
+
+typedef struct {
+    char *path_query;
+    char *estado;
+    int tiempo_esperando;
+    int id;
+    int prioridad;
+}PCB;
+
+
+
 int main(int argc, char* argv[]) {
     char* TIEMPO_AGING;
 	char* ALGORITMO_PLANIFICACION;

@@ -58,7 +58,7 @@ void enviar_mensaje(char* mensaje, int socket_cliente)
 	eliminar_paquete(paquete);
 }
 
-void enviar_path(char* mensaje, int socket_cliente)
+/*void enviar_path(char* mensaje, int socket_cliente)
 {
 	t_paquete* paquete = malloc(sizeof(t_paquete));
 
@@ -76,7 +76,10 @@ void enviar_path(char* mensaje, int socket_cliente)
 
 	free(a_enviar);
 	eliminar_paquete(paquete);
-}
+}*/
+
+
+
 void crear_buffer(t_paquete* paquete)
 {
 	paquete->buffer = malloc(sizeof(t_buffer));
@@ -166,16 +169,10 @@ void leer_consola(t_log* logger)
 		
 	}
 	free(leido);
-	//log_destroy(logger);
-
-	// El resto, las vamos leyendo y logueando hasta recibir un string vacío
-
-
-	// ¡No te olvides de liberar las lineas antes de regresar!
 
 }
 
-void paquete(int conexion)
+/*void paquete(int conexion)
 {
 	// Ahora toca lo divertido!
 	char* leido;
@@ -196,7 +193,27 @@ void paquete(int conexion)
 	enviar_paquete(paquete, conexion);
 	// ¡No te olvides de liberar las líneas y el paquete antes de regresar!
 	eliminar_paquete(paquete);
+}*/
+
+void paquete(int conexion, char* mensaje, char *prioridad){
+	// Ahora toca lo divertido!
+	char* leido;
+	t_paquete* paquete = crear_paquete();
+
+	// Leemos y esta vez agregamos las lineas al paquete
+	//mensaje;
+	
+		agregar_a_paquete(paquete, mensaje, strlen(mensaje)+1);//se pone adentro del while, xq lo que vayamos escribiendo se va agregando al paquete. Si lo pusieramos afuera se agregaria nomás el ultimo contenido de leido (que es vacio xq salio del while).
+		agregar_a_paquete(paquete, prioridad, strlen(prioridad)+1);
+		//free(leido);
+	
+
+	enviar_paquete(paquete, conexion);
+	// ¡No te olvides de liberar las líneas y el paquete antes de regresar!
+	eliminar_paquete(paquete);
 }
+
+
 static void conexion_destroy(void * fd){
 	int conexion = (*(int*)fd);
 	close(conexion);

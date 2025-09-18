@@ -1,6 +1,8 @@
 #include <stdint.h>
 #include <utils/cliente.h>
 
+
+
 int main(int argc, char* argv[]){
 
     int conexion;
@@ -13,7 +15,7 @@ int main(int argc, char* argv[]){
 
     char* archivo_config = argv[1];
     char* archivo_query = argv[2];
-    uint16_t prioridad = atoi(argv[3]);
+    char* prioridad = argv[3];
 
     config = iniciar_config(archivo_config);
 
@@ -49,10 +51,9 @@ int main(int argc, char* argv[]){
     } else {
         log_error(logger, "Handshake ERROR");
     }
+    paquete(conexion,archivo_query, prioridad);
+    //enviar_mensaje(archivo_query);
 
-    enviar_path(archivo_query, conexion);
-
-    paquete(conexion);
     close(conexion);
     log_destroy(logger);
     config_destroy(config);

@@ -12,6 +12,12 @@
 #include <string.h>
 #include <readline/readline.h>
 
+
+typedef struct {
+    char* archivo_query;
+    uint32_t prioridad;
+} t_paquete_query;
+
 typedef enum {
     MENSAJE,
     PAQUETE,
@@ -44,6 +50,6 @@ t_config* iniciar_config(char* config_file);
 void terminar_programa(t_list *conexiones, t_log* logger, t_config* config);
 int level_del_log(char * level);
 void leer_consola(t_log* logger);
-void paquete(int conexion);
+void paquete(int conexion, char* mensaje, char *prioridad);
 void enviar_path(char* mensaje, int socket_cliente);
 #endif

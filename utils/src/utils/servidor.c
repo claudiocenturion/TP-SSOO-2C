@@ -124,201 +124,10 @@ t_list* recibir_paquete(int socket_cliente) {
 }
 
 void iterator(char* value) {
-	// Usar printf temporalmente para evitar el problema con logger global
 	printf("Valor recibido: %s\n", value);
 }
 
 
-/*void* atender_cliente(void* args_ptr) {
-    argumentos_hilo* args = (argumentos_hilo*) args_ptr;
-    int cliente_fd = args->cliente_fd;
-    t_log* logger = args->unLogger;
-    free(args); 
-    int sockets_modulos[10];
-    // --- HANDSHAKE ---
-    int32_t handshake;
-    int32_t resultOk = 0, resultError = -1;
-    size_t bytes = recv(cliente_fd, &handshake, sizeof(int32_t), MSG_WAITALL);
-
-    if (bytes != sizeof(int32_t) || (handshake < 2 || handshake > 5)) {
-        log_error(logger, "Handshake inválido");
-        send(cliente_fd, &resultError, sizeof(int32_t), 0);
-        close(cliente_fd);
-        return NULL;
-    }
-
-    sockets_modulos[handshake] = cliente_fd;  // guardo el fd
-    send(cliente_fd, &resultOk, sizeof(int32_t), 0);
-
-    log_info(logger, "Se conectó el módulo %d en socket %d", handshake, cliente_fd);
-
-    // --- LOOP ---
-    while (1) {
-        int cod_op = recibir_operacion(cliente_fd);
-
-        switch (cod_op) {
-        case MENSAJE: {
-            char* msg = recibir_mensaje(cliente_fd, logger);
-            log_info(logger, "Reenvío mensaje del módulo %d", handshake);
-
-            // ejemplo: reenvío todo lo que venga de QUERY hacia WORKER
-            if (handshake == 2 && sockets_modulos[3] > 0) {
-                send(sockets_modulos[3], msg, strlen(msg)+1, 0);
-            }
-            free(msg);
-            break;
-        }
-        case PAQUETE: {
-            t_list* lista = recibir_paquete(cliente_fd);
-            // reenviar paquete a otro módulo si corresponde
-            if (handshake == 3 && sockets_modulos[2] > 0) {
-                enviar_paquete(lista, sockets_modulos[2]);
-            }
-            list_destroy_and_destroy_elements(lista, free);
-            break;
-        }
-        case -1:
-            log_error(logger, "Módulo %d desconectado", handshake);
-            sockets_modulos[handshake] = -1;
-            close(cliente_fd);
-            return NULL;
-        default:
-            log_warning(logger, "Operación desconocida de módulo %d", handshake);
-            break;
-        }
-    }
-}
-*/
-
-
-
-
-/*void* atender_cliente(void* args_ptr) {
-    argumentos_hilo* args = (argumentos_hilo*) args_ptr;
-    int cliente_fd = args->cliente_fd;
-   // int * worker_fd = args-> worker_fd;
-    t_log* logger = args->unLogger;
-
-    free(args); 
-
-    // --- HANDSHAKE ---
-    size_t bytes;
-    int32_t handshake;
-    int32_t resultOk = 0;
-    int32_t resultError = -1;
-
-    bytes = recv(cliente_fd, &handshake, sizeof(int32_t), MSG_WAITALL);
-    if (bytes != sizeof(int32_t) || handshake != 2) {
-        log_error(logger, "Handshake fallido con el cliente");
-        bytes = send(cliente_fd, &resultError, sizeof(int32_t), 0);
-        close(cliente_fd);
-        return NULL;
-    }
-    bytes = send(cliente_fd, &resultOk, sizeof(int32_t), 0);
-    log_info(logger, "Handshake exitoso con el cliente");
-
-    t_list* lista;
-    while (1) {
-        int cod_op = recibir_operacion(cliente_fd);
-        switch (cod_op) {
-        case MENSAJE:
-            recibir_mensaje(cliente_fd, logger);
-            break;
-        case PAQUETE:
-            lista = recibir_paquete(cliente_fd);
-            log_info(logger, "Me llegaron los siguientes valores:\n");
-            list_iterate(lista, (void*) iterator);
-            list_destroy_and_destroy_elements(lista, free);
-            break;
-        case QUERY:
-            log_info(logger, "Recibí QUERY");
-            break;
-        case QUERY_PATH:
-            recibir_path(cliente_fd, socket_worker, logger);
-            break;
-        case -1:
-            log_error(logger, "El cliente se desconectó. Terminando servidor");
-            close(cliente_fd);
-            return NULL;
-        default:
-            log_warning(logger,"Operación desconocida. No quieras meter la pata");
-            break;
-        }
-    }
-    return NULL;
-}*/
-
-/*void* atender_cliente(void* args_ptr) {
-    argumentos_hilo* args = (argumentos_hilo*) args_ptr;
-    int cliente_fd = args->cliente_fd;
-    t_log* logger = args->unLogger;
-    size_t bytes;
-    int32_t handshake;
-    int32_t resultOk = 0;
-    int32_t resultError = -1;
-    t_list* modulos = list_create();
-    free(args); 
-
-    t_list* lista;
-    while (1) {
-        int cod_op = recibir_operacion(cliente_fd);
-        switch (cod_op) {
-        case MENSAJE:
-            recibir_mensaje(cliente_fd, logger);
-            break;
-        case PAQUETE:
-            lista = recibir_paquete(cliente_fd);
-            log_info(logger, "Me llegaron los siguientes valores:\n");
-            list_iterate(lista, (void*) iterator);
-            list_destroy_and_destroy_elements(lista, free);
-            break;
-
-        case QUERY:
-            
-            bytes = recv(cliente_fd, &handshake, sizeof(int32_t), MSG_WAITALL);
-                if (bytes != sizeof(int32_t) || handshake != 2) {
-                log_error(logger, "Handshake fallido con el cliente");
-                bytes = send(cliente_fd, &resultError, sizeof(int32_t), 0);
-                //close(cliente_fd);
-                return NULL;
-            }
-            bytes = send(cliente_fd, &resultOk, sizeof(int32_t), 0);
-            log_info(logger, "Handshake exitoso con QUERY");
-            printf("socket: %d\n", cliente_fd);
-            int *socket_query=malloc(sizeof(int));
-            *socket_query=cliente_fd;
-            list_add(modulos, socket_query);
-            list_get(modulos,0);
-            break;
-
-        case QUERY_PATH:
-            recibir_mensaje(cliente_fd, logger);
-            printf("socket: %d         ", cliente_fd);
-            break;
-        case WORKER:
-            
-            bytes = recv(cliente_fd, &handshake, sizeof(int32_t), MSG_WAITALL);
-                if (bytes != sizeof(int32_t) || handshake != 3) {
-                log_error(logger, "Handshake fallido con el cliente");
-                bytes = send(cliente_fd, &resultError, sizeof(int32_t), 0);
-                close(cliente_fd);
-                return NULL;
-            }
-            bytes = send(cliente_fd, &resultOk, sizeof(int32_t), 0);
-            log_info(logger, "Handshake exitoso con WORKER");
-            printf("socket: %d         ", cliente_fd);
-            break;
-        case -1:
-            log_error(logger, "El cliente se desconectó. Terminando servidor");
-            close(cliente_fd);
-            return NULL;
-        default:
-            log_warning(logger,"Operación desconocida. No quieras meter la pata");
-            break;
-        }
-    }
-    return NULL;
-}*/
 
 void registrar_modulo(int cliente_fd, int handshake, t_log* logger) {
     sockets_modulos[handshake] = cliente_fd;
@@ -337,7 +146,7 @@ void* atender_cliente(void* args_ptr) {
     int32_t resultOk = 0, resultError = -1;
     size_t bytes;
 
-    // --- HANDSHAKE inicial ---
+
     bytes = recv(cliente_fd, &handshake, sizeof(int32_t), MSG_WAITALL);
     if (bytes != sizeof(int32_t) || handshake < QUERY || handshake > MASTER) {
         log_error(logger, "Handshake inválido");
@@ -346,12 +155,11 @@ void* atender_cliente(void* args_ptr) {
         return NULL;
     }
 
-    // Registrar el módulo
     sockets_modulos[handshake] = cliente_fd;
     send(cliente_fd, &resultOk, sizeof(int32_t), 0);
     log_info(logger, "Handshake exitoso con módulo %d (fd=%d)", handshake, cliente_fd);
 
-    // --- LOOP principal ---
+
     while (1) {
         int cod_op = recibir_operacion(cliente_fd);
 
@@ -363,6 +171,10 @@ void* atender_cliente(void* args_ptr) {
         case PAQUETE: {
             t_list* lista = recibir_paquete(cliente_fd);
             log_info(logger, "Me llegó un paquete del módulo %d", handshake);
+            char * prioridad = list_get(lista, 1);
+            int prioridad2 = atoi(prioridad);
+            printf("Prioridad :%d\n",prioridad2);
+
             list_iterate(lista, (void*) iterator);
             list_destroy_and_destroy_elements(lista, free);
             break;
