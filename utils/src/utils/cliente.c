@@ -1,5 +1,4 @@
 #include "utils/cliente.h"
-//utils del tp0
 
 void* serializar_paquete(t_paquete* paquete, int bytes)
 {
@@ -86,11 +85,11 @@ void crear_buffer(t_paquete* paquete)
 	paquete->buffer->size = 0;
 	paquete->buffer->stream = NULL;
 }
-
-t_paquete* crear_paquete(void)
+// Crear paquete ahora recibe codigo de operacion
+t_paquete* crear_paquete(op_code operacion)
 {
 	t_paquete* paquete = malloc(sizeof(t_paquete));
-	paquete->codigo_operacion = PAQUETE;
+	paquete->codigo_operacion = operacion;
 	crear_buffer(paquete);
 	return paquete;
 }
@@ -172,11 +171,11 @@ void leer_consola(t_log* logger)
 
 }
 
-/*void paquete(int conexion)
+void paquete(int conexion)
 {
 	// Ahora toca lo divertido!
 	char* leido;
-	t_paquete* paquete = crear_paquete();
+	t_paquete* paquete = crear_paquete(PAQUETE);
 
 	// Leemos y esta vez agregamos las lineas al paquete
 	leido = readline("Ingrese algo: ");
@@ -189,24 +188,6 @@ void leer_consola(t_log* logger)
 	}
 	
 	free(leido);
-
-	enviar_paquete(paquete, conexion);
-	// ¡No te olvides de liberar las líneas y el paquete antes de regresar!
-	eliminar_paquete(paquete);
-}*/
-
-void paquete(int conexion, char* mensaje, char *prioridad){
-	// Ahora toca lo divertido!
-	char* leido;
-	t_paquete* paquete = crear_paquete();
-
-	// Leemos y esta vez agregamos las lineas al paquete
-	//mensaje;
-	
-		agregar_a_paquete(paquete, mensaje, strlen(mensaje)+1);//se pone adentro del while, xq lo que vayamos escribiendo se va agregando al paquete. Si lo pusieramos afuera se agregaria nomás el ultimo contenido de leido (que es vacio xq salio del while).
-		agregar_a_paquete(paquete, prioridad, strlen(prioridad)+1);
-		//free(leido);
-	
 
 	enviar_paquete(paquete, conexion);
 	// ¡No te olvides de liberar las líneas y el paquete antes de regresar!

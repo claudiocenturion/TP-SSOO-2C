@@ -1,5 +1,4 @@
-#include "utils/servidor.h"
-#include "utils/cliente.h"
+#include "comunicaciones.h"
 
 int main(int argc, char* argv[]) {
     char* PUNTO_MONTAJE;

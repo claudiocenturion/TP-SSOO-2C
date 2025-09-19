@@ -1,12 +1,6 @@
 #include "servidor.h"
 #include <commons/error.h>
 //utils del tp0
-typedef struct {
-    int cliente_fd;
-    t_log* unLogger;
-} argumentos_hilo;
-
-int sockets_modulos[10] = { -1 };
 
 int iniciar_servidor(int puerto, t_log* logger) {
     int err;
@@ -129,98 +123,6 @@ void iterator(char* value) {
 
 
 
-void registrar_modulo(int cliente_fd, int handshake, t_log* logger) {
-    sockets_modulos[handshake] = cliente_fd;
-    int32_t resultOk = 0;
-    send(cliente_fd, &resultOk, sizeof(int32_t), 0);
-    log_info(logger, "Handshake exitoso con módulo %d (fd=%d)", handshake, cliente_fd);
-}
-
-void* atender_cliente(void* args_ptr) {
-    argumentos_hilo* args = (argumentos_hilo*) args_ptr;
-    int cliente_fd = args->cliente_fd;
-    t_log* logger   = args->unLogger;
-    free(args);
-
-    int32_t handshake;
-    int32_t resultOk = 0, resultError = -1;
-    size_t bytes;
 
 
-    bytes = recv(cliente_fd, &handshake, sizeof(int32_t), MSG_WAITALL);
-    if (bytes != sizeof(int32_t) || handshake < QUERY || handshake > MASTER) {
-        log_error(logger, "Handshake inválido");
-        send(cliente_fd, &resultError, sizeof(int32_t), 0);
-        close(cliente_fd);
-        return NULL;
-    }
 
-    sockets_modulos[handshake] = cliente_fd;
-    send(cliente_fd, &resultOk, sizeof(int32_t), 0);
-    log_info(logger, "Handshake exitoso con módulo %d (fd=%d)", handshake, cliente_fd);
-
-
-    while (1) {
-        int cod_op = recibir_operacion(cliente_fd);
-
-        switch (cod_op) {
-        case MENSAJE: {
-            recibir_mensaje(cliente_fd, logger);
-            break;
-        }
-        case PAQUETE: {
-            t_list* lista = recibir_paquete(cliente_fd);
-            log_info(logger, "Me llegó un paquete del módulo %d", handshake);
-            char * prioridad = list_get(lista, 1);
-            int prioridad2 = atoi(prioridad);
-            printf("Prioridad :%d\n",prioridad2);
-
-            list_iterate(lista, (void*) iterator);
-            list_destroy_and_destroy_elements(lista, free);
-            break;
-        }
-        case QUERY_PATH: {
-            int size;
-            char* path = recibir_buffer(&size, cliente_fd);
-            log_info(logger, "Path recibido de QUERY: %s", path);
-
-            if (sockets_modulos[WORKER] > 0) {
-                // Enviar al WORKER
-                send(sockets_modulos[WORKER], &size, sizeof(int), 0);
-                send(sockets_modulos[WORKER], path, size, 0);
-                log_info(logger, "Path reenviado al WORKER (fd=%d)", sockets_modulos[WORKER]);
-            } else {
-                log_error(logger, "No hay WORKER conectado, no se puede reenviar el path");
-            }
-            free(path);
-            break;
-        }
-        case -1:
-            log_error(logger, "Módulo %d desconectado", handshake);
-            sockets_modulos[handshake] = -1;
-            close(cliente_fd);
-            return NULL;
-        default:
-            log_warning(logger, "Operación desconocida de módulo %d", handshake);
-            break;
-        }
-    }
-
-    return NULL;
-}
-
-
-int esperar_cliente(int socket_servidor, t_log* logger) {
-    while (1) {
-        int cliente_fd = accept(socket_servidor, NULL, NULL);
-        log_info(logger, "Se conectó un cliente!");
-
-        argumentos_hilo* args = malloc(sizeof(argumentos_hilo));
-        args->cliente_fd = cliente_fd;
-        args->unLogger = logger;
-
-        pthread_t thread;
-        pthread_create(&thread, NULL, atender_cliente, (void*) args);
-        pthread_detach(thread);
-    }
-}

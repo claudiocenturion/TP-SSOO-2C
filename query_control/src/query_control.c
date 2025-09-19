@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <utils/cliente.h>
+#include "envios_querys.h"
 
 
 
@@ -15,7 +16,7 @@ int main(int argc, char* argv[]){
 
     char* archivo_config = argv[1];
     char* archivo_query = argv[2];
-    char* prioridad = argv[3];
+    uint8_t prioridad = atoi(argv[3]);
 
     config = iniciar_config(archivo_config);
 
@@ -39,10 +40,6 @@ int main(int argc, char* argv[]){
     // primero mando el código de operación
     send(conexion, &cod_op, sizeof(int32_t), 0);
 
-    // después mando el valor de handshake
-    //send(conexion, &handshake, sizeof(int32_t), 0);
-
-    // ahora espero la respuesta del servidor
     int32_t result;
     recv(conexion, &result, sizeof(int32_t), MSG_WAITALL);
 
@@ -51,8 +48,8 @@ int main(int argc, char* argv[]){
     } else {
         log_error(logger, "Handshake ERROR");
     }
-    paquete(conexion,archivo_query, prioridad);
-    //enviar_mensaje(archivo_query);
+    log_info(logger,"Conexión al Master exitosa. IP: <%s>, Puerto: <%s>",IP_MASTER,PUERTO_MASTER);
+    enviar_path_prioridad(conexion,archivo_query, prioridad);
 
     close(conexion);
     log_destroy(logger);

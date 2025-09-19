@@ -1,20 +1,6 @@
-#include <utils/servidor.h>
-#include <utils/cliente.h>
+#include "comunicaciones.h"
 
-
-
-t_list * lista_workers;
-t_list * lista_querys;
-
-int id=0;
-
-typedef struct {
-    char *path_query;
-    char *estado;
-    int tiempo_esperando;
-    int id;
-    int prioridad;
-}PCB;
+int ID_QUERY=0;
 
 
 
@@ -39,9 +25,6 @@ int main(int argc, char* argv[]) {
 
     int server_fd = iniciar_servidor(PUERTO_ESCUCHA, logger);
     log_info(logger, "Servidor listo para recibir al cliente");
-
-    // IMPORTANTE: esperar_cliente() maneja múltiples clientes y procesa paquetes
-    // La versión anterior solo aceptaba una conexión pero no procesaba datos
     esperar_cliente(server_fd, logger);
 
     return 0;
