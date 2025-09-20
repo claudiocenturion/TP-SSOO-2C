@@ -59,7 +59,7 @@ int main(int argc, char* argv[]) {
     } else {
         log_error(logger, "Handshake ERROR");
     }
-
+    send(*conexion_master, &handshake, sizeof(int32_t), 0);
     //HANDSHAKE PARA STORAGE
     send(*conexion_storage, &handshake, sizeof(int32_t), 0);
     recv(*conexion_storage, &result, sizeof(int32_t), MSG_WAITALL);

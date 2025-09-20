@@ -2,7 +2,7 @@
 #include "utils/cliente.h"
 
 void enviar_path_prioridad(int conexion, char* path, uint8_t prioridad) {
-    t_paquete* paquete = crear_paquete(QUERY_PATH);
+    t_paquete* paquete = crear_paquete(QUERY);
 
     uint32_t path_len = strlen(path) + 1;
     agregar_a_paquete(paquete, &path_len, sizeof(uint32_t));

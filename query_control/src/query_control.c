@@ -35,7 +35,7 @@ int main(int argc, char* argv[]){
     conexion = crear_conexion(IP_MASTER, PUERTO_MASTER);
   
     int32_t cod_op = QUERY;   // 2
-    int32_t handshake = 2;
+    //int32_t handshake = 2;
 
     // primero mando el código de operación
     send(conexion, &cod_op, sizeof(int32_t), 0);
@@ -48,6 +48,11 @@ int main(int argc, char* argv[]){
     } else {
         log_error(logger, "Handshake ERROR");
     }
+    
+    send(conexion, &cod_op, sizeof(int32_t), 0);
+    
+    
+    
     log_info(logger,"Conexión al Master exitosa. IP: <%s>, Puerto: <%s>",IP_MASTER,PUERTO_MASTER);
     enviar_path_prioridad(conexion,archivo_query, prioridad);
 
