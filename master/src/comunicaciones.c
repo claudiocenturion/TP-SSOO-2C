@@ -2,31 +2,48 @@
 
 int sockets_modulos[10] = { -1 };
 
-void registrar_modulo(int cliente_fd, int handshake, t_log* logger) {
-    sockets_modulos[handshake] = cliente_fd;
-    int32_t resultOk = 0;
-    send(cliente_fd, &resultOk, sizeof(int32_t), 0);
-    log_info(logger, "Handshake exitoso con módulo %d (fd=%d)", handshake, cliente_fd);
+t_list* lista_workers;
+t_list* lista_querys;
+
+void inicializar_listas(void){
+    lista_workers = list_create();
+    lista_querys = list_create();
+}
+
+int hacer_handshake(int socket_cliente, t_log* logger) {
+    int32_t handshake;
+    int32_t resultOk = 0, resultError = -1;
+    size_t bytes;
+
+    bytes = recv(socket_cliente, &handshake, sizeof(int32_t), MSG_WAITALL);
+    if (bytes != sizeof(int32_t)) {
+        log_error(logger, "Handshake inválido");
+        send(socket_cliente, &resultError, sizeof(int32_t), 0);
+        close(socket_cliente);
+        return -1;
+    }
+
+    if (handshake == QUERY) {
+        PCB query = malloc(sizeof(PCB));
+        list_add(lista_querys, nuevo);
+        log_info(logger, "Registrado QUERY (fd=%d)", socket_cliente);
+    } 
+    else if (handshake == WORKER) {
+        list_add(lista_workers, nuevo);
+        log_info(logger, "Registrado WORKER (fd=%d)", socket_cliente);
+    }
+
+    return handshake;
 }
 
 void* atender_cliente(void* args_ptr) {
     argumentos_hilo* args = (argumentos_hilo*) args_ptr;
     int cliente_fd = args->cliente_fd;
-    t_log* logger   = args->unLogger;
+    t_log* logger = args->unLogger;
     free(args);
-
-    int32_t handshake;
-    int32_t resultOk = 0, resultError = -1;
-    size_t bytes;
-
-
-    bytes = recv(cliente_fd, &handshake, sizeof(int32_t), MSG_WAITALL);
-    if (bytes != sizeof(int32_t) || handshake < QUERY || handshake > MASTER) {
-        log_error(logger, "Handshake inválido");
-        send(cliente_fd, &resultError, sizeof(int32_t), 0);
-        close(cliente_fd);
-        return NULL;
-    }
+    int32_t resultOk = 0;
+    int32_t handshake = hacer_handshake(cliente_fd, logger);
+    
 
     sockets_modulos[handshake] = cliente_fd;
     send(cliente_fd, &resultOk, sizeof(int32_t), 0);

@@ -121,7 +121,9 @@ void iterator(char* value) {
 	printf("Valor recibido: %s\n", value);
 }
 
-
+void iterator_int(int value) {
+	printf("Valor recibido: %d\n", value);
+}
 
 
 

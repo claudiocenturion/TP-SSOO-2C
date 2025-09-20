@@ -20,5 +20,6 @@ char* recibir_mensaje_con_respuesta(int socket_cliente, t_log* logger);
 int recibir_operacion(int socket_cliente);
 void* recibir_buffer(int* size, int socket_cliente);
 void iterator(char* value);
+void iterator_int(int value);
 
 #endif

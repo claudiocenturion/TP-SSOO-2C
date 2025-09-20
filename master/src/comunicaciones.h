@@ -1,6 +1,6 @@
 #ifndef _COMUNICACIONES_
 #define _COMUNICACIONES_
-
+#include "pcb.h"
 #include <utils/cliente.h>
 #include <utils/servidor.h>
 
@@ -8,6 +8,12 @@ typedef struct {
     int cliente_fd;
     t_log* unLogger;
 } argumentos_hilo;
+
+typedef struct{
+    int id;
+    int cpu_fd;
+    bool libre;
+}Worker;
 
 
 void registrar_modulo(int cliente_fd, int handshake, t_log* logger);

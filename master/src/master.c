@@ -1,10 +1,10 @@
 #include "comunicaciones.h"
 
-int ID_QUERY=0;
-
 
 
 int main(int argc, char* argv[]) {
+
+
     char* TIEMPO_AGING;
 	char* ALGORITMO_PLANIFICACION;
 	int PUERTO_ESCUCHA;
