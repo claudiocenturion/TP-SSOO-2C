@@ -22,13 +22,13 @@ int hacer_handshake(int socket_cliente, t_log* logger) {
         close(socket_cliente);
         return -1;
     }
-
-    if (handshake == QUERY) {
-        log_info(logger, "Registrado QUERY (fd=%d)", socket_cliente);
-    } 
-    else if (handshake == WORKER) {
-        log_info(logger, "Registrado WORKER (fd=%d)", socket_cliente);
-    }
+    send(socket_cliente, &resultOk, sizeof(int32_t), 0);
+   // if (handshake == QUERY) {
+   //     log_info(logger, "Registrado QUERY (fd=%d)", socket_cliente);
+   // } 
+   // else if (handshake == WORKER) {
+   //     log_info(logger, "Registrado WORKER (fd=%d)", socket_cliente);
+   // }
 
     return handshake;
 }
@@ -98,24 +98,27 @@ void* atender_cliente(void* args_ptr) {
     argumentos_hilo* args = (argumentos_hilo*) args_ptr;
     int *cliente_fd = malloc(sizeof(int));
     *cliente_fd = args->cliente_fd;
-    int handshake;
     t_log* logger = args->unLogger;
     free(args);
-    //int32_t resultOk = 0;
-   // int32_t handshake = hacer_handshake(cliente_fd, logger);
-    
 
-    /*sockets_modulos[handshake] = cliente_fd;
-    send(cliente_fd, &resultOk, sizeof(int32_t), 0);
-    log_info(logger, "Handshake exitoso con módulo %d (fd=%d)", handshake, cliente_fd);*/
+    // HACER HANDSHAKE ANTES DEL WHILE
+    int handshake = hacer_handshake(*cliente_fd, logger);
+    if (handshake == -1) {
+        log_error(logger, "Handshake falló");
+        close(*cliente_fd);
+        free(cliente_fd);
+        return NULL;
+    }
 
     t_list* lista;
     while (1) {
         int cod_op = recibir_operacion(*cliente_fd);
+        
         switch (cod_op) {
         case MENSAJE:
             recibir_mensaje(*cliente_fd, logger);
             break;
+            
         case PAQUETE:
             lista = recibir_paquete(*cliente_fd);
             log_info(logger, "Me llegaron los siguientes valores:\n");
@@ -124,54 +127,67 @@ void* atender_cliente(void* args_ptr) {
             break;
 
         case QUERY:
-            handshake = hacer_handshake(*cliente_fd, logger);
-            log_info(logger, "Registrado QUERY (fd=%d)", *cliente_fd);
-            //recibimos path de la query
-            t_list* lista = recibir_paquete(*cliente_fd);
-            uint32_t path_len = *(uint32_t*) list_get(lista, 0);
-            char* path = list_get(lista, 1);
-            uint8_t prioridad = *(uint8_t*) list_get(lista, 2);
-
+            // if para saber si entra en el case
+            if (handshake != QUERY) {
+                log_warning(logger, "Operacion QUERY desde módulo tipo %d", handshake);
+                break;
+            }
             
-            log_info(logger, "Servidor recibió QUERY_PATH: path=%s prioridad=%d", path, prioridad);
-            //crea pcb
+            // Recibir paquete con path y prioridad
+            lista = recibir_paquete(*cliente_fd);
+            
+            uint32_t path_len = *(uint32_t*) list_get(lista, 0);
+            char* path_original = list_get(lista, 1);
+            char* path = strdup(path_original);
+            uint8_t prioridad = *(uint8_t*) list_get(lista, 2);
+            
+            log_info(logger, "Registrado QUERY (fd=%d): path=%s prioridad=%d", *cliente_fd, path, prioridad);
+
+            // Crear y registrar el PCB
             PCB *query = crear_pcb(*cliente_fd, path, prioridad);
             list_add(lista_querys, query);
-           // log_info(logger, "Registrado QUERY (fd=%d)", cliente_fd);
-            // ennvia al worker
+            
+            // Reenviar al worker si hay alguno disponible
             if (list_size(lista_workers) > 0) {
-                    send(*(uint32_t*) list_get(lista_workers, 0), &path_len, sizeof(uint32_t), 0);
-                    send(*(uint32_t*) list_get(lista_workers, 0), path, path_len, 0);
-                    log_info(logger, "Servidor reenvió el path al WORKER (fd=%d)", *(uint32_t*) list_get(lista_workers, 0));
-                } else {
-                    log_error(logger, "No hay WORKER conectado, no se puede reenviar el path");
-                }
-
-                list_destroy_and_destroy_elements(lista, free);
+                int *worker_fd = list_get(lista_workers, 0);
+                send(*worker_fd, &path_len, sizeof(uint32_t), 0);
+                send(*worker_fd, path, path_len, 0);
+                log_info(logger, "Servidor reenvió el path al WORKER (fd=%d)", *worker_fd);
+            } else {
+                log_error(logger, "No hay WORKER conectado, no se puede reenviar el path");
+            }
+            
+            list_destroy_and_destroy_elements(lista, free);
+            free(path);
             break;
 
         case WORKER:
-
-            handshake = hacer_handshake(*cliente_fd, logger);
-            log_info(logger, "Registrado WORKER (fd=%d)", *cliente_fd);
-            list_add(lista_workers,*cliente_fd);
-            // log_info(logger, "Registrado QUERY (fd=%d)", cliente_fd);
-            // ennvia al worker
+            if (handshake != WORKER) {
+                log_warning(logger, "Operación WORKER desde módulo tipo %d", handshake);
+                break;
+            }
             
+            log_info(logger, "Registrado WORKER (fd=%d)", *cliente_fd);
+            int *fd_ptr = malloc(sizeof(int));
+            *fd_ptr = *cliente_fd;
+            list_add(lista_workers, fd_ptr);
             break;
 
         case -1:
-            log_error(logger, "El cliente se desconectó. Terminando servidor");
+            log_error(logger, "El cliente se desconectó");
             close(*cliente_fd);
+            free(cliente_fd);
             return NULL;
+            
         default:
-            log_warning(logger,"Operación desconocida. No quieras meter la pata");
+            log_warning(logger, "Operación desconocida: %d", cod_op);
             break;
         }
     }
     return NULL;
 }
 int esperar_cliente(int socket_servidor, t_log* logger) {
+    inicializar_listas();
     while (1) {
         int cliente_fd = accept(socket_servidor, NULL, NULL);
         log_info(logger, "Se conectó un cliente!");

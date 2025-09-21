@@ -38,20 +38,16 @@ int main(int argc, char* argv[]){
     //int32_t handshake = 2;
 
     // primero mando el código de operación
+    //send(conexion, &cod_op, sizeof(int32_t), 0);
     send(conexion, &cod_op, sizeof(int32_t), 0);
-
     int32_t result;
     recv(conexion, &result, sizeof(int32_t), MSG_WAITALL);
-
+    
     if (result == 0) {
         log_info(logger, "Handshake OK");
     } else {
         log_error(logger, "Handshake ERROR");
     }
-    
-    send(conexion, &cod_op, sizeof(int32_t), 0);
-    
-    
     
     log_info(logger,"Conexión al Master exitosa. IP: <%s>, Puerto: <%s>",IP_MASTER,PUERTO_MASTER);
     enviar_path_prioridad(conexion,archivo_query, prioridad);

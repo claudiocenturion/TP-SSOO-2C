@@ -1,6 +1,8 @@
 #include "envios_querys.h"
 #include "utils/cliente.h"
 
+//EL PROBLEMA ESTA EN QUE ESTA RECIBIENDO UN QUERY ADENTRO DEL SWITCH
+
 void enviar_path_prioridad(int conexion, char* path, uint8_t prioridad) {
     t_paquete* paquete = crear_paquete(QUERY);
 
