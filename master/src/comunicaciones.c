@@ -98,6 +98,7 @@ void* atender_cliente(void* args_ptr) {
     argumentos_hilo* args = (argumentos_hilo*) args_ptr;
     int *cliente_fd = malloc(sizeof(int));
     *cliente_fd = args->cliente_fd;
+    //int handshake;
     t_log* logger = args->unLogger;
     free(args);
 
@@ -143,12 +144,17 @@ void* atender_cliente(void* args_ptr) {
             
             log_info(logger, "Registrado QUERY (fd=%d): path=%s prioridad=%d", *cliente_fd, path, prioridad);
 
-            // Crear y registrar el PCB
             PCB *query = crear_pcb(*cliente_fd, path, prioridad);
-            list_add(lista_querys, query);
+            
+            list_add(lista_querys, query); //agregamos el path de la query a la cola 
             
             // Reenviar al worker si hay alguno disponible
-            if (list_size(lista_workers) > 0) {
+            if (list_size(lista_workers) > 0) { /* En vez de este if va a tener que ser una funcion 
+            de planificador de worker que nos devuelva el worker disponible segun prioridad y si esta disponible.
+            */
+                // fuera del if asignarle el path al worker devuelto anteriormente
+                // cambiarle el estado a EXEC a la pcb
+                // poner el worker en ocupado
                 int *worker_fd = list_get(lista_workers, 0);
                 send(*worker_fd, &path_len, sizeof(uint32_t), 0);
                 send(*worker_fd, path, path_len, 0);
@@ -156,20 +162,22 @@ void* atender_cliente(void* args_ptr) {
             } else {
                 log_error(logger, "No hay WORKER conectado, no se puede reenviar el path");
             }
-            
             list_destroy_and_destroy_elements(lista, free);
             free(path);
             break;
 
         case WORKER:
-            if (handshake != WORKER) {
-                log_warning(logger, "Operación WORKER desde módulo tipo %d", handshake);
-                break;
-            }
+            lista = recibir_paquete(*cliente_fd);
+            uint16_t identificador = *(uint16_t*) list_get(lista, 0);
             
+            worker *worker1 = malloc(sizeof(worker));
+            worker1->id = identificador;
+            worker1->libre = true;
+
             log_info(logger, "Registrado WORKER (fd=%d)", *cliente_fd);
             int *fd_ptr = malloc(sizeof(int));
             *fd_ptr = *cliente_fd;
+            //list_add(lista_workers, worker1);
             list_add(lista_workers, fd_ptr);
             break;
 

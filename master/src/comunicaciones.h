@@ -13,7 +13,8 @@ typedef struct{
     int id;
     int cpu_fd;
     bool libre;
-}Worker;
+   // char * path_query_ejecucion;
+}worker;
 
 
 void registrar_modulo(int cliente_fd, int handshake, t_log* logger);
