@@ -1,7 +1,5 @@
 #include "comunicaciones.h"
 
-int sockets_modulos[10] = { -1 };
-
 t_list* lista_workers;
 t_list* lista_querys;
 
@@ -23,77 +21,10 @@ int hacer_handshake(int socket_cliente, t_log* logger) {
         return -1;
     }
     send(socket_cliente, &resultOk, sizeof(int32_t), 0);
-   // if (handshake == QUERY) {
-   //     log_info(logger, "Registrado QUERY (fd=%d)", socket_cliente);
-   // } 
-   // else if (handshake == WORKER) {
-   //     log_info(logger, "Registrado WORKER (fd=%d)", socket_cliente);
-   // }
 
     return handshake;
 }
 
-/*void* atender_cliente(void* args_ptr) {
-    argumentos_hilo* args = (argumentos_hilo*) args_ptr;
-    int cliente_fd = args->cliente_fd;
-    t_log* logger = args->unLogger;
-    free(args);
-    int32_t resultOk = 0;
-    int32_t handshake = hacer_handshake(cliente_fd, logger);
-    
-
-    sockets_modulos[handshake] = cliente_fd;
-    send(cliente_fd, &resultOk, sizeof(int32_t), 0);
-    log_info(logger, "Handshake exitoso con módulo %d (fd=%d)", handshake, cliente_fd);
-
-    t_list* lista;
-    while (1) {
-        int cod_op = recibir_operacion(cliente_fd);
-
-        switch (cod_op) {
-        case MENSAJE: {
-            recibir_mensaje(cliente_fd, logger);
-            break;
-        }
-        case PAQUETE: {
-            lista = recibir_paquete(cliente_fd);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
-            break;
-        }
-        case QUERY_PATH: {
-           
-            t_list* lista = recibir_paquete(cliente_fd);
-            uint32_t path_len = *(uint32_t*) list_get(lista, 0);
-            char* path = list_get(lista, 1);
-            uint8_t prioridad = *(uint8_t*) list_get(lista, 2);
-
-            log_info(logger, "Servidor recibió QUERY_PATH: path=%s prioridad=%d", path, prioridad);
-
-                if (sockets_modulos[WORKER] > 0) {
-                    send(sockets_modulos[WORKER], &path_len, sizeof(uint32_t), 0);
-                    send(sockets_modulos[WORKER], path, path_len, 0);
-                    log_info(logger, "Servidor reenvió el path al WORKER (fd=%d)", sockets_modulos[WORKER]);
-                } else {
-                    log_error(logger, "No hay WORKER conectado, no se puede reenviar el path");
-                }
-
-                list_destroy_and_destroy_elements(lista, free);
-                break;
-        }
-        case -1:
-            log_error(logger, "Módulo %d desconectado", handshake);
-            sockets_modulos[handshake] = -1;
-            close(cliente_fd);
-            return NULL;
-        default:
-            log_warning(logger, "Operación desconocida de módulo %d", handshake);
-            break;
-        }
-    }
-
-    return NULL;
-}*/
 void* atender_cliente(void* args_ptr) {
     argumentos_hilo* args = (argumentos_hilo*) args_ptr;
     int *cliente_fd = malloc(sizeof(int));
@@ -143,22 +74,29 @@ void* atender_cliente(void* args_ptr) {
             uint8_t prioridad = *(uint8_t*) list_get(lista, 2);
             
             log_info(logger, "Registrado QUERY (fd=%d): path=%s prioridad=%d", *cliente_fd, path, prioridad);
-
+            printf("ANTES DE CREAR PCB\n");
             PCB *query = crear_pcb(*cliente_fd, path, prioridad);
-            
+            printf("DESPUES DE CREAR PCB\n");
             list_add(lista_querys, query); //agregamos el path de la query a la cola 
-            
+            printf("DESPUES DE LA LISTA\n");
             // Reenviar al worker si hay alguno disponible
             if (list_size(lista_workers) > 0) { /* En vez de este if va a tener que ser una funcion 
             de planificador de worker que nos devuelva el worker disponible segun prioridad y si esta disponible.
             */
                 // fuera del if asignarle el path al worker devuelto anteriormente
                 // cambiarle el estado a EXEC a la pcb
-                // poner el worker en ocupado
-                int *worker_fd = list_get(lista_workers, 0);
-                send(*worker_fd, &path_len, sizeof(uint32_t), 0);
-                send(*worker_fd, path, path_len, 0);
-                log_info(logger, "Servidor reenvió el path al WORKER (fd=%d)", *worker_fd);
+               // poner el worker en ocupado
+                worker *unWorker = (worker*)list_get(lista_workers, 0);/*NO SE LIBERA!!!!!
+                NO HACER FREE A LOS PUNTEROS OBTENIDOS CON list_get() salvo q no los usemos mas
+                porque en el case -1 le hace free() al desonectarse. Este puntero hace referencia al 
+                worker que esta en la lista por lo tanto no hay q liberarlo fuera de ella.*/
+                send(unWorker->cpu_fd, &path_len, sizeof(uint32_t), 0);
+                send(unWorker->cpu_fd, path, path_len, 0);
+                printf("EL PATH SE MANDO\n");
+                log_info(logger, "Servidor reenvió el path al WORKER (fd=%d)", unWorker->cpu_fd);
+            
+                //free(unWorker);
+                
             } else {
                 log_error(logger, "No hay WORKER conectado, no se puede reenviar el path");
             }
@@ -173,19 +111,29 @@ void* atender_cliente(void* args_ptr) {
             worker *worker1 = malloc(sizeof(worker));
             worker1->id = identificador;
             worker1->libre = true;
-
-            log_info(logger, "Registrado WORKER (fd=%d)", *cliente_fd);
-            int *fd_ptr = malloc(sizeof(int));
-            *fd_ptr = *cliente_fd;
-            //list_add(lista_workers, worker1);
-            list_add(lista_workers, fd_ptr);
+            worker1->cpu_fd=*cliente_fd;
+            log_info(logger, "Registrado WORKER (fd=%d)", worker1->cpu_fd);
+            //int *fd_ptr = malloc(sizeof(int));ESTO ANDA
+            //*fd_ptr = *cliente_fd;ESTO ANDA
+            list_add(lista_workers, worker1);
+            //list_add(lista_workers, fd_ptr);ESTO ANDA
             break;
 
         case -1:
             log_error(logger, "El cliente se desconectó");
+            // Eliminar fd de lista_workers si corresponde
+            for (int i = 0; i < list_size(lista_workers); i++) {
+                worker * worker_aux = (worker*)list_get(lista_workers, i);
+                //int* fd_ptr = list_get(lista_workers, i);
+                if (worker_aux->cpu_fd == *cliente_fd) {
+                    worker* eliminado = list_remove(lista_workers, i);
+                    free(eliminado);
+                    break;
+                }
+            }
             close(*cliente_fd);
             free(cliente_fd);
-            return NULL;
+    return NULL;
             
         default:
             log_warning(logger, "Operación desconocida: %d", cod_op);
