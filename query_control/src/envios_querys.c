@@ -3,7 +3,7 @@
 
 //EL PROBLEMA ESTA EN QUE ESTA RECIBIENDO UN QUERY ADENTRO DEL SWITCH
 
-void enviar_path_prioridad(int conexion, char* path, uint8_t prioridad) {
+void enviar_path_prioridad(int conexion, char* path, uint8_t prioridad, t_log* logger) {
     t_paquete* paquete = crear_paquete(QUERY);
 
     uint32_t path_len = strlen(path) + 1;
@@ -12,6 +12,7 @@ void enviar_path_prioridad(int conexion, char* path, uint8_t prioridad) {
     agregar_a_paquete(paquete, &prioridad, sizeof(uint8_t));
 
     enviar_paquete(paquete, conexion);
+    log_info(logger,"Solicitud de ejecución de Query: %s, prioridad: %d",path,prioridad);
     eliminar_paquete(paquete);
 }
 

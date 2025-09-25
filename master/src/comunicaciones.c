@@ -35,6 +35,7 @@ void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
                 worker* eliminado = list_remove(lista_workers, i);
                 free(eliminado);
                 log_error(logger,"WORKER ELIMINADO");
+                log_info(logger,"Se desconecta el Worker <%d> - Se finaliza la Query <QUERY_ID> - Cantidad total de Workers: %d",worker_aux->id,list_size(lista_workers)); 
                 break;
             }
         } 
@@ -45,6 +46,7 @@ void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
                 PCB* eliminado = list_remove(lista_querys, i);
                 free(eliminado);
                 log_error(logger,"QUERY ELIMINADA");
+                log_info(logger,"Se desconecta un Query Control. Se finaliza la Query %d con prioridad %d. Nivel multiprocesamiento %d",query_aux->id,query_aux->prioridad,list_size(lista_querys));
                 break;
             }
         }  
@@ -125,16 +127,9 @@ void* atender_cliente(void* args_ptr) {
         case WORKER:
             lista = recibir_paquete(*cliente_fd);
             uint16_t identificador = *(uint16_t*) list_get(lista, 0);
-            
-            worker *worker1 = malloc(sizeof(worker));
-            worker1->id = identificador;
-            worker1->libre = true;
-            worker1->cpu_fd=*cliente_fd;
-            log_info(logger, "Registrado WORKER (fd=%d)", worker1->cpu_fd);
-            //int *fd_ptr = malloc(sizeof(int));ESTO ANDA
-            //*fd_ptr = *cliente_fd;ESTO ANDA
-            list_add(lista_workers, worker1);
-            //list_add(lista_workers, fd_ptr);ESTO ANDA
+            worker* worker_nuevo = crear_worker(identificador,*cliente_fd);
+            list_add(lista_workers, worker_nuevo);
+            log_info(logger,"Se conecta el Worker %d - Cantidad total de Workers: %d",worker_nuevo->id, list_size(lista_workers));
             break;
 
         case -1:

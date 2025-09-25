@@ -50,12 +50,12 @@ int main(int argc, char* argv[]){
     }
     
     log_info(logger,"Conexión al Master exitosa. IP: <%s>, Puerto: <%s>",IP_MASTER,PUERTO_MASTER);
-    enviar_path_prioridad(conexion,archivo_query, prioridad);
+    enviar_path_prioridad(conexion,archivo_query, prioridad, logger);
 
     close(conexion);
     log_destroy(logger);
     config_destroy(config);
-    
+    log_info(logger,"Query Finalizada - <MOTIVO>");
     return 0;
 }
 

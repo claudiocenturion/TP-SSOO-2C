@@ -1,5 +1,5 @@
-#ifndef _PCB_
-#define _PCB_
+#ifndef _MODULOS_
+#define _MODULOS_
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,6 +11,7 @@
 #include <commons/collections/list.h>
 #include <commons/collections/dictionary.h>
 #include <string.h>
+
 typedef enum {
     READY,
     EXEC,
@@ -26,6 +27,15 @@ typedef struct {
     int prioridad;
 }PCB;
 
+typedef struct{
+    int id;
+    int cpu_fd;
+    bool libre;
+    uint8_t prioridad;
+   // char * path_query_ejecucion;
+}worker;
+
 PCB* crear_pcb(int fd_query, char* path, uint8_t prioridad);
 
+worker* crear_worker(uint16_t id, int cpu_fd);
 #endif
