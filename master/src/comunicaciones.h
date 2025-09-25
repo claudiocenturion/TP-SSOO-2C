@@ -20,5 +20,9 @@ typedef struct{
 void registrar_modulo(int cliente_fd, int handshake, t_log* logger);
 void* atender_cliente(void* args_ptr);
 int esperar_cliente(int socket_servidor, t_log* logger);
+int hacer_handshake(int socket_cliente, t_log* logger);
+void inicializar_listas(void);
+void manejar_deconexion(int handshake, int fd_modulo);
+
 
 #endif

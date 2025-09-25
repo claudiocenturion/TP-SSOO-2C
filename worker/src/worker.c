@@ -40,17 +40,11 @@ int main(int argc, char* argv[]) {
 
     *conexion_storage = crear_conexion(IP_STORAGE, PUERTO_STORAGE);
     
-     // 3
     int32_t handshake = WORKER;
 
-    //int32_t cod_op = 3;  
-    // primero mando el código de operación 
-    //send(*conexion_master, &cod_op, sizeof(int32_t), 0);
 
-    // después mando el valor de handshake
     send(*conexion_master, &handshake, sizeof(int32_t), 0);
-    //send(*conexion_master, &handshake, sizeof(int32_t), 0);
-    // ahora espero la respuesta del servidor
+    
     int32_t result;
     recv(*conexion_master, &result, sizeof(int32_t), MSG_WAITALL);
 

@@ -29,7 +29,6 @@ void* atender_cliente(void* args_ptr) {
     argumentos_hilo* args = (argumentos_hilo*) args_ptr;
     int *cliente_fd = malloc(sizeof(int));
     *cliente_fd = args->cliente_fd;
-    //int handshake;
     t_log* logger = args->unLogger;
     free(args);
 
@@ -59,11 +58,6 @@ void* atender_cliente(void* args_ptr) {
             break;
 
         case QUERY:
-            // if para saber si entra en el case
-            if (handshake != QUERY) {
-                log_warning(logger, "Operacion QUERY desde módulo tipo %d", handshake);
-                break;
-            }
             
             // Recibir paquete con path y prioridad
             lista = recibir_paquete(*cliente_fd);
@@ -74,11 +68,8 @@ void* atender_cliente(void* args_ptr) {
             uint8_t prioridad = *(uint8_t*) list_get(lista, 2);
             
             log_info(logger, "Registrado QUERY (fd=%d): path=%s prioridad=%d", *cliente_fd, path, prioridad);
-            printf("ANTES DE CREAR PCB\n");
             PCB *query = crear_pcb(*cliente_fd, path, prioridad);
-            printf("DESPUES DE CREAR PCB\n");
             list_add(lista_querys, query); //agregamos el path de la query a la cola 
-            printf("DESPUES DE LA LISTA\n");
             // Reenviar al worker si hay alguno disponible
             if (list_size(lista_workers) > 0) { /* En vez de este if va a tener que ser una funcion 
             de planificador de worker que nos devuelva el worker disponible segun prioridad y si esta disponible.
@@ -121,6 +112,7 @@ void* atender_cliente(void* args_ptr) {
 
         case -1:
             log_error(logger, "El cliente se desconectó");
+            printf("Su handshake es %d\n",handshake);
             // Eliminar fd de lista_workers si corresponde
             for (int i = 0; i < list_size(lista_workers); i++) {
                 worker * worker_aux = (worker*)list_get(lista_workers, i);
