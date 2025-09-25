@@ -106,19 +106,21 @@ void* atender_cliente(void* args_ptr) {
                 
                 worker *worker_prueba = seleccionar_worker(lista_workers, prioridad);
                 log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
-                free(worker_prueba);
+                send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);
+                send(worker_prueba->cpu_fd, path, path_len, 0);
+                
                 
                 worker *unWorker = (worker*)list_get(lista_workers, 0);/*NO SE LIBERA!!!!!
                 NO HACER FREE A LOS PUNTEROS OBTENIDOS CON list_get() salvo q no los usemos mas
                 porque en el case -1 le hace free() al desonectarse. Este puntero hace referencia al 
                 worker que esta en la lista por lo tanto no hay q liberarlo fuera de ella.*/
-                send(unWorker->cpu_fd, &path_len, sizeof(uint32_t), 0);
-                send(unWorker->cpu_fd, path, path_len, 0);
+                //send(unWorker->cpu_fd, &path_len, sizeof(uint32_t), 0); ANTERIOR
+                //send(unWorker->cpu_fd, path, path_len, 0); ANTERIOR
                 printf("EL PATH SE MANDO\n");
-                log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, unWorker->id);
-            
-                //free(unWorker);
-                
+                //log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, unWorker->id);ANTERIOR
+                log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
+                //free(unWorker);ANTERIOR
+                free(worker_prueba);
             } else {
                 log_error(logger, "No hay WORKER conectado, no se puede reenviar el path");
             }

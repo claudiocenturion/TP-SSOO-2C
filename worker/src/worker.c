@@ -56,14 +56,14 @@ int main(int argc, char* argv[]) {
     //HANDSHAKE PARA STORAGE
     send(*conexion_storage, &handshake, sizeof(int32_t), 0);
     recv(*conexion_storage, &result, sizeof(int32_t), MSG_WAITALL);
-
+    
 
     if (result == 0) {
         log_info(logger, "Handshake OK");
     } else {
         log_error(logger, "Handshake ERROR");
     }
-
+    enviar_prioridad(*conexion_storage, id_worker);
     
     paquete(*conexion_master);
     paquete(*conexion_storage);
