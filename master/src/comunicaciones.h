@@ -22,7 +22,7 @@ void* atender_cliente(void* args_ptr);
 int esperar_cliente(int socket_servidor, t_log* logger);
 int hacer_handshake(int socket_cliente, t_log* logger);
 void inicializar_listas(void);
-void manejar_deconexion(int handshake, int fd_modulo);
+void desconectar_modulo(int handshake, int cliente_fd, t_log* logger);
 
 
 #endif

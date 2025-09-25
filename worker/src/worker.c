@@ -27,7 +27,6 @@ int main(int argc, char* argv[]) {
     IP_MASTER = config_get_string_value(config, "IP_MASTER");
     PUERTO_MASTER = config_get_string_value(config, "PUERTO_MASTER");
     LOG_LEVEL = config_get_string_value(config, "LOG_LEVEL");
-    
     IP_STORAGE = config_get_string_value(config, "IP_STORAGE");
     PUERTO_STORAGE = config_get_string_value(config, "PUERTO_STORAGE");
 

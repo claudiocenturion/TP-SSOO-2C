@@ -25,6 +25,33 @@ int hacer_handshake(int socket_cliente, t_log* logger) {
     return handshake;
 }
 
+void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
+    if(handshake == WORKER){
+        printf("Su handshake es %d\n",handshake);
+        // Eliminar fd de lista_workers si corresponde
+        for (int i = 0; i < list_size(lista_workers); i++) {
+            worker * worker_aux = (worker*)list_get(lista_workers, i);
+            if (worker_aux->cpu_fd == cliente_fd) {
+                worker* eliminado = list_remove(lista_workers, i);
+                free(eliminado);
+                log_error(logger,"WORKER ELIMINADO");
+                break;
+            }
+        } 
+    } else if(handshake == QUERY){
+        for (int i = 0; i < list_size(lista_querys); i++) {
+            PCB * query_aux = (PCB*)list_get(lista_querys, i);
+            if (query_aux->fd_query == cliente_fd) {
+                PCB* eliminado = list_remove(lista_querys, i);
+                free(eliminado);
+                log_error(logger,"QUERY ELIMINADA");
+                break;
+            }
+        }  
+    }
+    close(cliente_fd);
+}
+
 void* atender_cliente(void* args_ptr) {
     argumentos_hilo* args = (argumentos_hilo*) args_ptr;
     int *cliente_fd = malloc(sizeof(int));
@@ -111,21 +138,9 @@ void* atender_cliente(void* args_ptr) {
             break;
 
         case -1:
-            log_error(logger, "El cliente se desconectó");
-            printf("Su handshake es %d\n",handshake);
-            // Eliminar fd de lista_workers si corresponde
-            for (int i = 0; i < list_size(lista_workers); i++) {
-                worker * worker_aux = (worker*)list_get(lista_workers, i);
-                //int* fd_ptr = list_get(lista_workers, i);
-                if (worker_aux->cpu_fd == *cliente_fd) {
-                    worker* eliminado = list_remove(lista_workers, i);
-                    free(eliminado);
-                    break;
-                }
-            }
-            close(*cliente_fd);
+            desconectar_modulo(handshake, *cliente_fd, logger);
             free(cliente_fd);
-    return NULL;
+            return NULL;
             
         default:
             log_warning(logger, "Operación desconocida: %d", cod_op);
@@ -134,6 +149,7 @@ void* atender_cliente(void* args_ptr) {
     }
     return NULL;
 }
+
 int esperar_cliente(int socket_servidor, t_log* logger) {
     inicializar_listas();
     while (1) {
