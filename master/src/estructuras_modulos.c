@@ -18,9 +18,6 @@ PCB* crear_pcb(int fd_query, char* path, uint8_t prioridad){
     // DESPUES HAY Q LIBERAR TODO ESTO!!!!!
 }
 
-#include "estructuras_modulos.h"
-#include <stdlib.h>
-
 worker* crear_worker(uint16_t id, int cpu_fd) {
     worker* nuevo_worker = malloc(sizeof(worker));
     if (!nuevo_worker) return NULL;

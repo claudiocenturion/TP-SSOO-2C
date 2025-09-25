@@ -27,15 +27,13 @@ int hacer_handshake(int socket_cliente, t_log* logger) {
 
 void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
     if(handshake == WORKER){
-        printf("Su handshake es %d\n",handshake);
         // Eliminar fd de lista_workers si corresponde
         for (int i = 0; i < list_size(lista_workers); i++) {
             worker * worker_aux = (worker*)list_get(lista_workers, i);
             if (worker_aux->cpu_fd == cliente_fd) {
                 worker* eliminado = list_remove(lista_workers, i);
-                free(eliminado);
-                log_error(logger,"WORKER ELIMINADO");
                 log_info(logger,"Se desconecta el Worker <%d> - Se finaliza la Query <QUERY_ID> - Cantidad total de Workers: %d",worker_aux->id,list_size(lista_workers)); 
+                free(eliminado);
                 break;
             }
         } 
@@ -44,9 +42,8 @@ void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
             PCB * query_aux = (PCB*)list_get(lista_querys, i);
             if (query_aux->fd_query == cliente_fd) {
                 PCB* eliminado = list_remove(lista_querys, i);
-                free(eliminado);
-                log_error(logger,"QUERY ELIMINADA");
                 log_info(logger,"Se desconecta un Query Control. Se finaliza la Query %d con prioridad %d. Nivel multiprocesamiento %d",query_aux->id,query_aux->prioridad,list_size(lista_querys));
+                free(eliminado);
                 break;
             }
         }  
