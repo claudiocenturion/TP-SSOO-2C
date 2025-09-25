@@ -38,4 +38,5 @@ typedef struct{
 PCB* crear_pcb(int fd_query, char* path, uint8_t prioridad);
 
 worker* crear_worker(uint16_t id, int cpu_fd);
+
 #endif

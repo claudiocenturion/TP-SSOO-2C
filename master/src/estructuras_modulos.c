@@ -1,6 +1,6 @@
 #include "estructuras_modulos.h"
 
-int ID_QUERY=0;
+int ID_QUERY=1;
 
 PCB* crear_pcb(int fd_query, char* path, uint8_t prioridad){
     PCB * pcb_nuevo = malloc(sizeof(PCB));

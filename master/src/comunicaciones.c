@@ -1,5 +1,5 @@
 #include "comunicaciones.h"
-
+#include "planificador.h"
 t_list* lista_workers;
 t_list* lista_querys;
 
@@ -103,6 +103,11 @@ void* atender_cliente(void* args_ptr) {
                 // fuera del if asignarle el path al worker devuelto anteriormente
                 // cambiarle el estado a EXEC a la pcb
                // poner el worker en ocupado
+                
+                worker *worker_prueba = seleccionar_worker(lista_workers, prioridad);
+                log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
+                free(worker_prueba);
+                
                 worker *unWorker = (worker*)list_get(lista_workers, 0);/*NO SE LIBERA!!!!!
                 NO HACER FREE A LOS PUNTEROS OBTENIDOS CON list_get() salvo q no los usemos mas
                 porque en el case -1 le hace free() al desonectarse. Este puntero hace referencia al 
@@ -110,7 +115,7 @@ void* atender_cliente(void* args_ptr) {
                 send(unWorker->cpu_fd, &path_len, sizeof(uint32_t), 0);
                 send(unWorker->cpu_fd, path, path_len, 0);
                 printf("EL PATH SE MANDO\n");
-                log_info(logger, "Servidor reenvió el path al WORKER (fd=%d)", unWorker->cpu_fd);
+                log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, unWorker->id);
             
                 //free(unWorker);
                 
