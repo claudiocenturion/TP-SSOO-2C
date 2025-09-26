@@ -97,19 +97,10 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, "Registrado QUERY (fd=%d): path=%s prioridad=%d", *cliente_fd, path, prioridad);
             PCB *query = crear_pcb(*cliente_fd, path, path_len, prioridad);
             list_add(lista_querys, query); //agregamos el path de la query a la cola 
-            // Reenviar al worker si hay alguno disponible
-            //if (list_size(lista_workers) > 0) { /* En vez de este if va a tener que ser una funcion 
-            //de planificador de worker que nos devuelva el worker disponible segun prioridad y si esta disponible.
-            //*/
-                // fuera del if asignarle el path al worker devuelto anteriormente
-                // cambiarle el estado a EXEC a la pcb
-               // poner el worker en ocupado
             queue_push(cola_ready,query);    
             log_warning(logger,"Entra a la cola de READY");
             worker *worker_prueba = seleccionar_worker(lista_workers, prioridad);
-          
             
-                
             if(worker_prueba!=NULL){
                 queue_pop(cola_ready);
                 log_warning(logger,"SALE de la cola de READY");
@@ -120,23 +111,11 @@ void* atender_cliente(void* args_ptr) {
                 send(worker_prueba->cpu_fd, path, path_len, 0);
                 send(worker_prueba->cpu_fd, &(query->id), sizeof(uint8_t), 0);
                 log_warning(logger,"Se envio el ID de la QUERY al worker");
-                            
-                worker *unWorker = (worker*)list_get(lista_workers, 0);/*NO SE LIBERA!!!!!
-                            NO HACER FREE A LOS PUNTEROS OBTENIDOS CON list_get() salvo q no los usemos mas
-                            porque en el case -1 le hace free() al desonectarse. Este puntero hace referencia al 
-                            worker que esta en la lista por lo tanto no hay q liberarlo fuera de ella.*/
-                            //send(unWorker->cpu_fd, &path_len, sizeof(uint32_t), 0); ANTERIOR
-                            //send(unWorker->cpu_fd, path, path_len, 0); ANTERIOR
                 printf("EL PATH SE MANDO\n");
-                            //log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, unWorker->id);ANTERIOR
                 log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
-                }else log_error(logger, "No hay WORKER DISPONIBLE, no se puede reenviar el path"); 
-                
-                //free(unWorker);ANTERIOR
-                //free(worker_prueba);
-           // } else {
-              //  
-            //}
+            }
+            else{log_error(logger, "No hay WORKER DISPONIBLE, no se puede reenviar el path"); } 
+            //free(worker_prueba);
             list_destroy_and_destroy_elements(lista, free);
             free(path);
             break;
@@ -151,7 +130,6 @@ void* atender_cliente(void* args_ptr) {
 
         case QUERY_FINISH:
                 log_warning(logger,"SE FINALIZO LA QUERY");
-
                 //buscar worker que finalizo la query
                 worker* worker_terminado = NULL;
                 for (int i = 0; i < list_size(lista_workers); i++) {
@@ -161,12 +139,10 @@ void* atender_cliente(void* args_ptr) {
                         break;
                     }
                 }
-
                 if (worker_terminado == NULL) {
                     log_error(logger, "No se encontró el worker que termino la query (fd=%d)", *cliente_fd);
                     break;
                 }
-
                 // marcar worker como libre
                 worker_terminado->libre = true;
                 log_info(logger, "Se libera el Worker %d", worker_terminado->id);
