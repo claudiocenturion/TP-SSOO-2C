@@ -24,6 +24,7 @@ worker* crear_worker(uint16_t id, int cpu_fd) {
     nuevo_worker->id = id;
     nuevo_worker->cpu_fd = cpu_fd;
     nuevo_worker->libre = true;
+    nuevo_worker->PC = 0;
     // nuevo_worker->prioridad = prioridad; // Si usás prioridad
     return nuevo_worker;
 }

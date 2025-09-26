@@ -21,17 +21,18 @@ typedef enum {
 typedef struct {
     int fd_query;
     char *path_query;
-    char *estado;
+    estados estado;
     int tiempo_esperando;
-    int id;
+    uint8_t id;
     int prioridad;
 }PCB;
 
 typedef struct{
-    int id;
+    uint16_t id;
     int cpu_fd;
     bool libre;
     uint8_t prioridad;
+    uint8_t PC;// Cuando se desaloja tiene q guardar el PC para luego continuar donde staba
    // char * path_query_ejecucion;
 }worker;
 

@@ -1,6 +1,8 @@
 #include <utils/servidor.h>
 #include <utils/cliente.h>
+#include "query_interpreter.h"
 
+uint8_t PC = 0;// PENSAR COMO HACER PARA RESETEAR ESTE PC CADA VEZ QUE SE DESALOJE Y TERMINA UNA QUERY
 
 int main(int argc, char* argv[]) {
     t_config* config;
@@ -70,13 +72,22 @@ int main(int argc, char* argv[]) {
 
     int size;
     char* path = recibir_buffer(&size, *conexion_master);
-    log_info(logger, "Path recibido de QUERY: %s", path);
 
+    log_info(logger, "Path recibido de QUERY: %s", path);
+    uint8_t id_query;
+    recv(*conexion_master, &id_query, sizeof(uint8_t), MSG_WAITALL);
+    log_info(logger, "El id de QUERY es: %d", id_query);
+
+    query* query = malloc(sizeof(query));
+    query->id_query=id_query;
+    query->path_query= path;
 
     t_list* lista_conexiones = list_create();
 
     list_add(lista_conexiones, conexion_master);
     list_add(lista_conexiones, conexion_storage);
+
+
     terminar_programa(lista_conexiones, logger, config);
     //terminar_programa(*conexion_storage, logger, config);
 

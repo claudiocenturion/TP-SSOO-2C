@@ -34,11 +34,7 @@ int main(int argc, char* argv[]){
 
     conexion = crear_conexion(IP_MASTER, PUERTO_MASTER);
   
-    int32_t cod_op = QUERY;   // 2
-    //int32_t handshake = 2;
-
-    // primero mando el código de operación
-    //send(conexion, &cod_op, sizeof(int32_t), 0);
+    int32_t cod_op = QUERY;  
     send(conexion, &cod_op, sizeof(int32_t), 0);
     int32_t result;
     recv(conexion, &result, sizeof(int32_t), MSG_WAITALL);

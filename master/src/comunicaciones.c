@@ -2,10 +2,12 @@
 #include "planificador.h"
 t_list* lista_workers;
 t_list* lista_querys;
+t_queue *cola_ready;
 
 void inicializar_listas(void){
     lista_workers = list_create();
     lista_querys = list_create();
+    cola_ready = queue_create();
 }
 
 int hacer_handshake(int socket_cliente, t_log* logger) {
@@ -66,7 +68,6 @@ void* atender_cliente(void* args_ptr) {
         free(cliente_fd);
         return NULL;
     }
-
     t_list* lista;
     while (1) {
         int cod_op = recibir_operacion(*cliente_fd);
@@ -104,24 +105,30 @@ void* atender_cliente(void* args_ptr) {
                 // cambiarle el estado a EXEC a la pcb
                // poner el worker en ocupado
                 
-                worker *worker_prueba = seleccionar_worker(lista_workers, prioridad);
+            worker *worker_prueba = seleccionar_worker(lista_workers, prioridad);
+            log_warning(logger,"Entra a la cola de READY");
+            queue_push(cola_ready,query);
                 
-                if(worker_prueba!=NULL){
-                    worker_prueba->libre = false; 
-                    log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
-                    send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);
-                    send(worker_prueba->cpu_fd, path, path_len, 0);
+            if(worker_prueba!=NULL){
+                queue_pop(cola_ready);
+                log_warning(logger,"SALE de la cola de READY");
+                worker_prueba->libre = false;
+                query->estado=EXEC;
+                log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
+                send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);
+                send(worker_prueba->cpu_fd, path, path_len, 0);
+                send(worker_prueba->cpu_fd, &(query->id), sizeof(uint8_t), 0);
+                log_warning(logger,"Se envio el ID de la QUERY al worker");
                             
-                            
-                    worker *unWorker = (worker*)list_get(lista_workers, 0);/*NO SE LIBERA!!!!!
+                worker *unWorker = (worker*)list_get(lista_workers, 0);/*NO SE LIBERA!!!!!
                             NO HACER FREE A LOS PUNTEROS OBTENIDOS CON list_get() salvo q no los usemos mas
                             porque en el case -1 le hace free() al desonectarse. Este puntero hace referencia al 
                             worker que esta en la lista por lo tanto no hay q liberarlo fuera de ella.*/
                             //send(unWorker->cpu_fd, &path_len, sizeof(uint32_t), 0); ANTERIOR
                             //send(unWorker->cpu_fd, path, path_len, 0); ANTERIOR
-                    printf("EL PATH SE MANDO\n");
+                printf("EL PATH SE MANDO\n");
                             //log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, unWorker->id);ANTERIOR
-                    log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
+                log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
                 }else log_error(logger, "No hay WORKER DISPONIBLE, no se puede reenviar el path"); 
                 
                 //free(unWorker);ANTERIOR
