@@ -9,7 +9,10 @@ typedef struct {
     t_log* unLogger;
 } argumentos_hilo;
 
-
+typedef enum{
+    DESALOJAR =7,
+    QUERY_FINISH =8 
+}op_code_query;
 
 void registrar_modulo(int cliente_fd, int handshake, t_log* logger);
 void* atender_cliente(void* args_ptr);

@@ -2,10 +2,11 @@
 
 int ID_QUERY=1;
 
-PCB* crear_pcb(int fd_query, char* path, uint8_t prioridad){
+PCB* crear_pcb(int fd_query, char* path, uint32_t path_length, uint8_t prioridad){
     PCB * pcb_nuevo = malloc(sizeof(PCB));
     pcb_nuevo->fd_query = fd_query;
-    pcb_nuevo->path_query = path;
+    pcb_nuevo->path_query = strdup(path);
+    pcb_nuevo->path_length = path_length;
     pcb_nuevo->tiempo_esperando = 0;
     pcb_nuevo->prioridad = prioridad;
     pcb_nuevo->estado = READY;

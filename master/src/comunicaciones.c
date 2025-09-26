@@ -95,7 +95,7 @@ void* atender_cliente(void* args_ptr) {
             uint8_t prioridad = *(uint8_t*) list_get(lista, 2);
             
             log_info(logger, "Registrado QUERY (fd=%d): path=%s prioridad=%d", *cliente_fd, path, prioridad);
-            PCB *query = crear_pcb(*cliente_fd, path, prioridad);
+            PCB *query = crear_pcb(*cliente_fd, path, path_len, prioridad);
             list_add(lista_querys, query); //agregamos el path de la query a la cola 
             // Reenviar al worker si hay alguno disponible
             //if (list_size(lista_workers) > 0) { /* En vez de este if va a tener que ser una funcion 
@@ -104,10 +104,11 @@ void* atender_cliente(void* args_ptr) {
                 // fuera del if asignarle el path al worker devuelto anteriormente
                 // cambiarle el estado a EXEC a la pcb
                // poner el worker en ocupado
-                
-            worker *worker_prueba = seleccionar_worker(lista_workers, prioridad);
+            queue_push(cola_ready,query);    
             log_warning(logger,"Entra a la cola de READY");
-            queue_push(cola_ready,query);
+            worker *worker_prueba = seleccionar_worker(lista_workers, prioridad);
+          
+            
                 
             if(worker_prueba!=NULL){
                 queue_pop(cola_ready);
@@ -148,6 +149,52 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger,"Se conecta el Worker %d - Cantidad total de Workers: %d",worker_nuevo->id, list_size(lista_workers));
             break;
 
+        case QUERY_FINISH:
+                log_warning(logger,"SE FINALIZO LA QUERY");
+
+                //buscar worker que finalizo la query
+                worker* worker_terminado = NULL;
+                for (int i = 0; i < list_size(lista_workers); i++) {
+                    worker* worker_aux = (worker*) list_get(lista_workers, i);
+                    if (worker_aux->cpu_fd == *cliente_fd) { // usamos el fd del cliente que envió QUERY_FINISH
+                        worker_terminado = worker_aux;
+                        break;
+                    }
+                }
+
+                if (worker_terminado == NULL) {
+                    log_error(logger, "No se encontró el worker que termino la query (fd=%d)", *cliente_fd);
+                    break;
+                }
+
+                // marcar worker como libre
+                worker_terminado->libre = true;
+                log_info(logger, "Se libera el Worker %d", worker_terminado->id);
+
+                // sacar query de cola de ready
+                if (!queue_is_empty(cola_ready)) {
+                    PCB* query_next = (PCB*) queue_pop(cola_ready);
+                    log_info(logger, "Asignando Query %d desde READY al Worker %d",
+                            query_next->id, worker_terminado->id);    
+
+                    query_next->estado = EXEC;
+                    worker_terminado->libre = false;
+
+                    uint32_t path_len = query_next->path_length;
+                    printf("EL PATH LENGTH ES: %d\n", path_len);
+                    printf("EL PATH ES: %s\n", query_next->path_query);
+                    send(worker_terminado->cpu_fd, &path_len, sizeof(uint32_t), 0);
+                    send(worker_terminado->cpu_fd, query_next->path_query, path_len, 0);
+                    send(worker_terminado->cpu_fd, &(query_next->id), sizeof(uint8_t), 0);
+
+                    log_info(logger, "Se envia la Query <%d> al Worker <%d>",
+                            query_next->id, worker_terminado->id);
+                } else {
+                    log_info(logger, "No hay queries en READY para asignar al Worker %d",
+                            worker_terminado->id);
+                }
+
+                break;
         case -1:
             desconectar_modulo(handshake, *cliente_fd, logger);
             free(cliente_fd);

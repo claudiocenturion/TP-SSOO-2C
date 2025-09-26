@@ -21,6 +21,7 @@ typedef enum {
 typedef struct {
     int fd_query;
     char *path_query;
+    uint32_t path_length;
     estados estado;
     int tiempo_esperando;
     uint8_t id;
@@ -36,7 +37,7 @@ typedef struct{
    // char * path_query_ejecucion;
 }worker;
 
-PCB* crear_pcb(int fd_query, char* path, uint8_t prioridad);
+PCB* crear_pcb(int fd_query, char* path, uint32_t path_length, uint8_t prioridad);
 
 worker* crear_worker(uint16_t id, int cpu_fd);
 

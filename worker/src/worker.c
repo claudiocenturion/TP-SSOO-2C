@@ -4,6 +4,36 @@
 
 uint8_t PC = 0;// PENSAR COMO HACER PARA RESETEAR ESTE PC CADA VEZ QUE SE DESALOJE Y TERMINA UNA QUERY
 
+void ciclo_worker(int conexion_master, t_log* logger) {
+    while (1) {
+        int size;
+        char* path = recibir_buffer(&size, conexion_master); // Espera path del master
+        if (path == NULL) {
+            log_error(logger, "Error al recibir path o conexión cerrada.");
+            break;
+        }
+        log_info(logger, "Path recibido de QUERY: %s", path);
+
+        uint8_t id_query;
+        if (recv(conexion_master, &id_query, sizeof(uint8_t), MSG_WAITALL) <= 0) {
+            log_error(logger, "Error al recibir id_query o conexión cerrada.");
+            free(path);
+            break;
+        }
+        log_info(logger, "El id de QUERY es: %d", id_query);
+
+        // Simular ejecución de la query
+        leer_archivo_query(path); // O tu función real de ejecución
+        usleep(7000000); // Simula ejecución (7 segundos)
+
+        // Avisar al master que terminó
+        uint32_t query_finish = 8; // Usá el mismo valor que espera el master
+        send(conexion_master, &query_finish, sizeof(uint32_t), 0);
+
+        free(path);
+    }
+}
+
 int main(int argc, char* argv[]) {
     t_config* config;
     char* PUERTO_MASTER;
@@ -70,17 +100,23 @@ int main(int argc, char* argv[]) {
     paquete(*conexion_master);
     paquete(*conexion_storage);
 
-    int size;
-    char* path = recibir_buffer(&size, *conexion_master);
+    //int size;
+    //char* path = recibir_buffer(&size, *conexion_master);//RECIBIR PATH
 
-    log_info(logger, "Path recibido de QUERY: %s", path);
-    uint8_t id_query;
-    recv(*conexion_master, &id_query, sizeof(uint8_t), MSG_WAITALL);
-    log_info(logger, "El id de QUERY es: %d", id_query);
+    //log_info(logger, "Path recibido de QUERY: %s", path);
+    //uint8_t id_query;
+    //recv(*conexion_master, &id_query, sizeof(uint8_t), MSG_WAITALL);//RECIBIR ID_QUERY
+    //log_info(logger, "El id de QUERY es: %d", id_query);
 
-    query* query = malloc(sizeof(query));
-    query->id_query=id_query;
-    query->path_query= path;
+    //query* query = malloc(sizeof(query));
+    //query->id_query=id_query;
+    //query->path_query= path;
+
+    //leer_archivo_query(query->path_query);
+    //uint32_t query_finish=8;
+    
+
+    ciclo_worker(*conexion_master, logger);
 
     t_list* lista_conexiones = list_create();
 

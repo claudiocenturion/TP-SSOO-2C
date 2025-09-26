@@ -12,15 +12,20 @@ typedef enum{
     FLUSH,
     DELETE,
     END,
-    QUERY_INFO
 } Instrucciones;
+
+typedef enum{
+    QUERY_INFO,//Recibir QUERY_ID Y PATH
+    QUERY_TERMINADA,// Mensaje al master para q libere el worker
+    DESALOJO
+} master_cod_op;
 
 typedef struct {
     uint8_t id_query;
     char* path_query;
 }query;
 
-
+void leer_archivo_query(const char* path);// funcion para SIMULAR que "ejecuta"
 void ejecutar_instrucciones(void);
 
 #endif
