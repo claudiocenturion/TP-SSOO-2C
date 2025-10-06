@@ -7,9 +7,9 @@ int main(int argc, char* argv[]) {
 	char* LOG_LEVEL;
     int RETARDO_OPERACION;
     int RETARDO_ACCESO_BLOQUE;
-
+    char* archivo_config = argv[1];
     t_config* config;
-    config = iniciar_config("storage.config");
+    config = iniciar_config(archivo_config);
 
     PUNTO_MONTAJE = config_get_string_value (config, "PUNTO_MONTAJE");
     FRESH_START = config_get_string_value (config, "FRESH_START");

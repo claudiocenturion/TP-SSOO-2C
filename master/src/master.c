@@ -9,9 +9,9 @@ int main(int argc, char* argv[]) {
 	char* ALGORITMO_PLANIFICACION;
 	int PUERTO_ESCUCHA;
 	char* LOG_LEVEL;
-
+    char* archivo_config = argv[1];
     t_config* config;
-    config = iniciar_config("master.config");
+    config = iniciar_config(archivo_config);
 
     TIEMPO_AGING = config_get_string_value (config, "TIEMPO_AGING");
     ALGORITMO_PLANIFICACION = config_get_string_value (config, "ALGORITMO_PLANIFICACION");

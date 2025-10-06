@@ -25,6 +25,15 @@ typedef struct {
     char* path_query;
 }query;
 
+typedef struct{
+    char* instruccion; //dsp cambiar por Instrucciones instruccion;
+    char* file_tag;
+    char* file;
+    char* tag;   
+    char* direccion;
+    char* contenido;
+}probando;
+
 void leer_archivo_query(const char* path);// funcion para SIMULAR que "ejecuta"
 void ejecutar_instrucciones(void);
 

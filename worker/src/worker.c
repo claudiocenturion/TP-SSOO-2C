@@ -1,7 +1,7 @@
 #include <utils/servidor.h>
 #include <utils/cliente.h>
 #include "query_interpreter.h"
-
+#include "enviar_worker.h"
 uint8_t PC = 0;// PENSAR COMO HACER PARA RESETEAR ESTE PC CADA VEZ QUE SE DESALOJE Y TERMINA UNA QUERY
 
 void ciclo_worker(int conexion_master, t_log* logger) {
@@ -29,7 +29,7 @@ void ciclo_worker(int conexion_master, t_log* logger) {
         // Avisar al master que terminó
         uint32_t query_finish = 8; // Usá el mismo valor que espera el master
         send(conexion_master, &query_finish, sizeof(uint32_t), 0);
-
+        
         free(path);
     }
 }
@@ -84,7 +84,7 @@ int main(int argc, char* argv[]) {
     } else {
         log_error(logger, "Handshake ERROR");
     }
-    enviar_prioridad(*conexion_master, id_worker);
+    enviar_identificador(*conexion_master, id_worker);
     //HANDSHAKE PARA STORAGE
     send(*conexion_storage, &handshake, sizeof(int32_t), 0);
     recv(*conexion_storage, &result, sizeof(int32_t), MSG_WAITALL);
@@ -95,7 +95,7 @@ int main(int argc, char* argv[]) {
     } else {
         log_error(logger, "Handshake ERROR");
     }
-    enviar_prioridad(*conexion_storage, id_worker);
+    enviar_identificador(*conexion_storage, id_worker);
     
     paquete(*conexion_master);
     paquete(*conexion_storage);
