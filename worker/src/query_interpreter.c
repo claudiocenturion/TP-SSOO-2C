@@ -43,9 +43,9 @@ void leer_archivo_query(const char* path) {
     //char *token;
    // probando * token = malloc(sizeof(token)); 
     while (fgets(linea, sizeof(linea), archivo) != NULL) { //no se almacena todo el archivo de una, se almacena linea por linea
-        probando * token = malloc(sizeof(token));
+        probando * token = malloc(sizeof(probando));
         linea[strcspn(linea, "\r\n")] = '\0'; //\0CREATE MATERIAS:BASE\0
-        if (!token) return 1;
+        if (!token) return;
         token->instruccion = strtok(linea, " ");
         token->file_tag = strtok(NULL, " "); //strtok() recuerda internamente dónde se quedó la última vez que lo llamamos. Por lo tanto, se llama a NULL en los siguientes llamados. (si pusieramos strtok(linea, " ") vuelve a comenzar por el comienzo de la linea)     
         token->direccion= strtok(NULL, " ");     

@@ -10,6 +10,18 @@ typedef struct {
 } argumentos_hilo;
 
 
+typedef enum{
+    CREATE=7,
+    TRUNCATE=8,
+    WRITE=9,
+    READ=10,
+    TAG=11,
+    COMMIT=12,
+    FLUSH=13,
+    DELETE=14,
+    END=15,
+} Instrucciones;
+
 void registrar_modulo(int cliente_fd, int handshake, t_log* logger);
 void* atender_cliente(void* args_ptr);
 int esperar_cliente(int socket_servidor, t_log* logger);

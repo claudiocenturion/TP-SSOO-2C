@@ -43,9 +43,10 @@ void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
         for (int i = 0; i < list_size(lista_querys); i++) {
             PCB * query_aux = (PCB*)list_get(lista_querys, i);
             if (query_aux->fd_query == cliente_fd) {
-                PCB* eliminado = list_remove(lista_querys, i);
-                log_info(logger,"Se desconecta un Query Control. Se finaliza la Query %d con prioridad %d. Nivel multiprocesamiento %d",query_aux->id,query_aux->prioridad,list_size(lista_querys));
-                free(eliminado);
+                list_remove(lista_querys, i); // sacar de lista_querys
+                log_info(logger,"Se desconecta un Query Control. Se finaliza la Query %d ...",query_aux->id);
+                // NO hacer free(query_aux) todavia, si puede estar en cola_ready
+                // por ahora se desconecta la query pero puede estar pendiente en READY 
                 break;
             }
         }  
