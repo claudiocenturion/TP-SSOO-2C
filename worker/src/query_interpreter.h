@@ -23,6 +23,7 @@ typedef enum{
 typedef struct {
     uint8_t id_query;
     char* path_query;
+    uint8_t pc;
 }query;
 
 typedef struct{
