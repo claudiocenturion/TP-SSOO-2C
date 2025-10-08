@@ -2,7 +2,10 @@
 
 
 void crear_filesystem(char* punto_montaje, t_log* logger){
-    //crear filesystem nuevo
+
+    chdir(punto_montaje);
+    mkdir("physical_blocks", 0777);
+    mkdir("files", 0777);
 
 }
 

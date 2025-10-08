@@ -103,6 +103,10 @@ void* atender_cliente(void* args_ptr) {
             worker *worker_prueba = seleccionar_worker(lista_workers, prioridad);
             
             if(worker_prueba!=NULL){
+                if(worker_prueba->libre==false){
+                    log_warning(logger, "SE DESALOJA EL WORKER %d", worker_prueba->id);
+                    
+                }
                 queue_pop(cola_ready);
                 log_warning(logger,"SALE de la cola de READY");
                 worker_prueba->libre = false;
@@ -115,7 +119,9 @@ void* atender_cliente(void* args_ptr) {
                 printf("EL PATH SE MANDO\n");
                 log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
             }
-            else{log_error(logger, "No hay WORKER DISPONIBLE, no se puede reenviar el path"); } 
+            else{log_error(logger, "No hay WORKER DISPONIBLE, no se puede reenviar el path");
+            log_warning(logger, "El worker NO DISPONIBLE es %p", worker_prueba);
+            } 
             //free(worker_prueba);
             list_destroy_and_destroy_elements(lista, free);
             free(path);

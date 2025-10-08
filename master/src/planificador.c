@@ -23,7 +23,7 @@ static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t priorid
     worker* resultado = NULL;
     for(int i = 0; i < list_size(lista_aux); i++){
         worker * worker_aux = (worker*)list_get(lista_aux, i);
-        if (worker_aux->prioridad>prioridad_query){
+        if (worker_aux->prioridad < prioridad_query){
         resultado = worker_aux;
         break;
         }
@@ -34,8 +34,8 @@ static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t priorid
 
 worker* seleccionar_worker(t_list* lista_workers, uint8_t prioridad_query){
     worker* libre = seleccionar_worker_libre(lista_workers);
-    if(libre != NULL)
-        return libre;
+    if(libre != NULL){return libre;}
+       
 
     return worker_con_menor_prioridad(lista_workers, prioridad_query);
     
