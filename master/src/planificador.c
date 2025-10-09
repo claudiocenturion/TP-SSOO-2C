@@ -1,42 +1,60 @@
 #include "planificador.h"
+#include "comunicaciones.h"
 #include <stdbool.h>
 static bool estalibre(void* elem){
     worker* seleccionable = (worker*) elem;
     return seleccionable->libre;
 }
 
-static bool ordenado_por_prioridad_descentente(void *worker1, void* worker2) {
-    worker* actual = (worker*) worker1;
-    worker* sgte = (worker*) worker2;
-    return actual->prioridad > sgte->prioridad;
+static bool ordenado_por_prioridad_ascendente(void *worker1, void* worker2) {
+    worker* w1 = (worker*) worker1;
+    worker* w2 = (worker*) worker2;
+    return w1->prioridad < w2->prioridad; // menor número = más prioridad
 }
-
 
 worker * seleccionar_worker_libre(t_list* lista_workers){
     worker* seleccionado = list_find(lista_workers, estalibre);
     return seleccionado;
 }
 
+
 static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t prioridad_query){
     t_list * lista_aux = list_duplicate(lista_workers);
-    list_sort(lista_aux,ordenado_por_prioridad_descentente);
+    list_sort(lista_aux, ordenado_por_prioridad_ascendente);
+
     worker* resultado = NULL;
-    for(int i = 0; i < list_size(lista_aux); i++){
-        worker * worker_aux = (worker*)list_get(lista_aux, i);
-        if (worker_aux->prioridad < prioridad_query){
-        resultado = worker_aux;
-        break;
-        }
+    worker* menos_prioritario = list_get(lista_aux, list_size(lista_aux) - 1);
+
+    // Si la query tiene mayor prioridad (número menor) que el menos prioritario, lo desaloja
+    if (prioridad_query < menos_prioritario->prioridad) {
+        resultado = menos_prioritario;
     }
+
     list_destroy(lista_aux);
     return resultado;
 }
 
 worker* seleccionar_worker(t_list* lista_workers, uint8_t prioridad_query){
     worker* libre = seleccionar_worker_libre(lista_workers);
-    if(libre != NULL){return libre;}
-       
+    if(libre != NULL) return libre;
 
     return worker_con_menor_prioridad(lista_workers, prioridad_query);
-    
+    }
+
+void log_estado_workers(t_list* lista_workers, t_log* logger) {
+    for (int i = 0; i < list_size(lista_workers); i++) {
+        worker* w = list_get(lista_workers, i);
+        log_info(logger, "Worker id=%d libre=%d prioridad=%u fd=%d",
+                 w->id, w->libre ? 1 : 0, (unsigned)w->prioridad, w->cpu_fd);
+    }
+}
+PCB* desalojar_worker(worker *worker_prueba){
+    //interrumpir al worker_prueba
+    //guardar el contexto de worker_prueba, es decir de la query que estaba ejecutando. Y actualizarlo en el master
+    //
+}
+void interrumpir(worker* worker_prueba){
+    uint32_t desalojo = DESALOJAR;
+    send(worker_prueba->cpu_fd,&(desalojo),,);
+
 }

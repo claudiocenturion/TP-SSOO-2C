@@ -32,17 +32,17 @@ void ejecutar_instrucciones();*/
 mandar a ejecutar instrucciones 
 */
 
-void leer_archivo_query(const char* path) {
-    FILE* archivo = fopen(path, "r");
+void leer_archivo_query(query *query_prueba) {
+    FILE* archivo = fopen(query_prueba->path_query, "r");
     if (archivo == NULL) {
         perror("No se pudo abrir el archivo de query");
         return;
     }
 
     char linea[256];
-    //char *token;
-   // probando * token = malloc(sizeof(token)); 
+    
     while (fgets(linea, sizeof(linea), archivo) != NULL) { //no se almacena todo el archivo de una, se almacena linea por linea
+        //chequeo de desalojo
         probando * token = malloc(sizeof(probando));
         linea[strcspn(linea, "\r\n")] = '\0'; //\0CREATE MATERIAS:BASE\0
         if (!token) return;
@@ -59,12 +59,18 @@ void leer_archivo_query(const char* path) {
         printf("Tag: %s\n", token->tag);
         printf("Dirección: %s\n",token->direccion);
         printf("Contenido: %s\n\n",token->contenido);
-    
+
+        // ejecutar_instrucciones(conexion_storage, archivo);
+        query_prueba->pc = query_prueba->pc + 1;
         free(token);
+
+
         /*Falta poder sacar todo del while(ahora solo lee e imprime por pantalla, se pisan los datos cada iteracion). Deberiamos poder guardar en memoria 
         para luego utilizarlo. Quizas al final del while poner un list_add para agrefar la estructura a una lista(?*/
     }
-   // ejecutar_instrucciones(conexion_storage, archivo);
+    
+    // en esta parte hacer el query_finish xq salio del while -> quiere decir que ejecuto todas las instrucciones
+
     fclose(archivo);
 }
 

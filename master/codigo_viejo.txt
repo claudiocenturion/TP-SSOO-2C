@@ -152,3 +152,56 @@ void* atender_cliente(void* args_ptr) {
     }
     return NULL;
 }
+-------------------------------------------------------------------------------------------------------
+FIFO
+
+#include "planificador.h"
+#include "comunicaciones.h"
+#include <stdbool.h>
+static bool estalibre(void* elem){
+    worker* seleccionable = (worker*) elem;
+    return seleccionable->libre;
+}
+
+static bool ordenado_por_prioridad_ascendente(void *worker1, void* worker2) {
+    worker* w1 = (worker*) worker1;
+    worker* w2 = (worker*) worker2;
+    return w1->prioridad < w2->prioridad; // menor número = más prioridad
+}
+
+worker * seleccionar_worker_libre(t_list* lista_workers){
+    worker* seleccionado = list_find(lista_workers, estalibre);
+    return seleccionado;
+}
+
+
+static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t prioridad_query){
+    t_list * lista_aux = list_duplicate(lista_workers);
+    list_sort(lista_aux, ordenado_por_prioridad_ascendente);
+
+    worker* resultado = NULL;
+    worker* menos_prioritario = list_get(lista_aux, list_size(lista_aux) - 1);
+
+    // Si la query tiene mayor prioridad (número menor) que el menos prioritario, lo desaloja
+    if (prioridad_query < menos_prioritario->prioridad) {
+        resultado = menos_prioritario;
+    }
+
+    list_destroy(lista_aux);
+    return resultado;
+}
+
+worker* seleccionar_worker(t_list* lista_workers, uint8_t prioridad_query){
+    worker* libre = seleccionar_worker_libre(lista_workers);
+    if(libre != NULL) return libre;
+
+    return worker_con_menor_prioridad(lista_workers, prioridad_query);
+    }
+
+void log_estado_workers(t_list* lista_workers, t_log* logger) {
+    for (int i = 0; i < list_size(lista_workers); i++) {
+        worker* w = list_get(lista_workers, i);
+        log_info(logger, "Worker id=%d libre=%d prioridad=%u fd=%d",
+                 w->id, w->libre ? 1 : 0, (unsigned)w->prioridad, w->cpu_fd);
+    }
+}

@@ -26,6 +26,7 @@ typedef struct {
     int tiempo_esperando;
     uint8_t id;
     int prioridad;
+    uint8_t pc;
 }PCB;
 
 typedef struct{

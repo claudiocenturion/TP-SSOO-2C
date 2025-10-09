@@ -16,6 +16,7 @@ typedef enum{
 
 typedef enum{
     QUERY_INFO,//Recibir QUERY_ID Y PATH
+    QUERY_PATH2,
     QUERY_TERMINADA,// Mensaje al master para q libere el worker
     DESALOJO
 } master_cod_op;
@@ -35,7 +36,7 @@ typedef struct{
     char* contenido;
 }probando;
 
-void leer_archivo_query(const char* path);// funcion para SIMULAR que "ejecuta"
+void leer_archivo_query(query *query_prueba);// funcion para SIMULAR que "ejecuta"
 void ejecutar_instrucciones(void);
 
 #endif

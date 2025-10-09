@@ -100,16 +100,20 @@ void* atender_cliente(void* args_ptr) {
             list_add(lista_querys, query); //agregamos el path de la query a la cola 
             queue_push(cola_ready,query);    
             log_warning(logger,"Entra a la cola de READY");
+            log_estado_workers( lista_workers, logger);
             worker *worker_prueba = seleccionar_worker(lista_workers, prioridad);
             
             if(worker_prueba!=NULL){
                 if(worker_prueba->libre==false){
                     log_warning(logger, "SE DESALOJA EL WORKER %d", worker_prueba->id);
+                    query = desalojar_worker(worker_prueba);
+                    //la funcion de desalojar worker nos devuelve un PCB query->pc = 
                     
                 }
                 queue_pop(cola_ready);
                 log_warning(logger,"SALE de la cola de READY");
                 worker_prueba->libre = false;
+                worker_prueba->prioridad = prioridad;
                 query->estado=EXEC;
                 log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
                 send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);

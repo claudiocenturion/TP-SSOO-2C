@@ -14,7 +14,7 @@ int main(int argc, char* argv[]) {
     t_config* config;
     t_config* config_superblock;
     t_config* config_hash_index;
-    bitarray_t* bitarray;
+    //bitarray_t* bitarray;
 
     config = iniciar_config(archivo_config);
     config_superblock = iniciar_config("superblock.config");
@@ -23,7 +23,7 @@ int main(int argc, char* argv[]) {
     uint32_t fs_size = config_get_int_value(config_superblock, "FS_SIZE");
     uint32_t block_size = config_get_int_value(config_superblock, "BLOCK_SIZE");
 
-    bitarray = bitarray_create_with_mode(fs_size);
+    //bitarray = bitarray_create_with_mode(fs_size);
 
     PUNTO_MONTAJE = config_get_string_value (config, "PUNTO_MONTAJE");
     FRESH_START = config_get_string_value (config, "FRESH_START");
@@ -42,7 +42,7 @@ int main(int argc, char* argv[]) {
     int server_fd = iniciar_servidor(PUERTO_ESCUCHA, logger);
     log_info(logger, "Servidor listo para recibir al cliente");
 
-    if(access("superblock.config", F_OK) == -1 || access("blocks_hash_index.config", F_OK) == -1 && access){
+    if(access("superblock.config", F_OK) == -1 || access("blocks_hash_index.config", F_OK) == -1){
         log_error(logger, "No se puede iniciar el filesystem");
         return 1;
     }

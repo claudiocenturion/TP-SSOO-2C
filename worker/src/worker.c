@@ -7,33 +7,33 @@ uint8_t PC = 0;// PENSAR COMO HACER PARA RESETEAR ESTE PC CADA VEZ QUE SE DESALO
 void ciclo_worker(int conexion_master, t_log* logger) {
     while (1) {
         int size;
-        char* path = recibir_buffer(&size, conexion_master); // Espera path del master
-        if (path == NULL) {
+        query * query_prueba = malloc(sizeof(query));
+        query_prueba->path_query = recibir_buffer(&size, conexion_master); // Espera path del master
+        if (query_prueba->path_query == NULL) {
             log_error(logger, "Error al recibir path o conexión cerrada.");
             break;
         }
-        log_info(logger, "Path recibido de QUERY: %s", path);
+        log_info(logger, "Path recibido de QUERY: %s", query_prueba->path_query);
 
-        uint8_t id_query;
-        if (recv(conexion_master, &id_query, sizeof(uint8_t), MSG_WAITALL) <= 0) {
+        
+        if (recv(conexion_master, &(query_prueba->id_query), sizeof(uint8_t), MSG_WAITALL) <= 0) {
             log_error(logger, "Error al recibir id_query o conexión cerrada.");
-            free(path);
+            free(query_prueba->path_query);
             break;
         }
-        log_info(logger, "El id de QUERY es: %d", id_query);
+        log_info(logger, "El id de QUERY es: %d", query_prueba->id_query);
 
         // Simular ejecución de la query
-        leer_archivo_query(path); // O tu función real de ejecución
+        leer_archivo_query(query_prueba); // O tu función real de ejecución
         usleep(7000000); // Simula ejecución (7 segundos)
 
         // Avisar al master que terminó
         uint32_t query_finish = 8; // Usá el mismo valor que espera el master
         send(conexion_master, &query_finish, sizeof(uint32_t), 0);
         
-        free(path);
+        free(query_prueba);
     }
 }
-
 int main(int argc, char* argv[]) {
     t_config* config;
     char* PUERTO_MASTER;
