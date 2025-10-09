@@ -1,16 +1,18 @@
 #include "comunicaciones.h"
+#include "master.h"
 
 
+
+// Definiciones de las variables globales declaradas en master.h
+char* TIEMPO_AGING;
+char* ALGORITMO_PLANIFICACION;
+int PUERTO_ESCUCHA;
+char* LOG_LEVEL;
+t_log* logger;
+t_config* config;
 
 int main(int argc, char* argv[]) {
-
-
-    char* TIEMPO_AGING;
-	char* ALGORITMO_PLANIFICACION;
-	int PUERTO_ESCUCHA;
-	char* LOG_LEVEL;
     char* archivo_config = argv[1];
-    t_config* config;
     config = iniciar_config(archivo_config);
 
     TIEMPO_AGING = config_get_string_value (config, "TIEMPO_AGING");
@@ -20,8 +22,8 @@ int main(int argc, char* argv[]) {
 
     int log_level_master = level_del_log(LOG_LEVEL);
 
-    t_log* logger =  iniciar_logger("master.log","MASTER_LOGGER", log_level_master);
-	log_info(logger, "Hola! Soy un log");
+    logger =  iniciar_logger("master.log","MASTER_LOGGER", log_level_master);
+    log_info(logger, "Hola! Soy un log");
 
     int server_fd = iniciar_servidor(PUERTO_ESCUCHA, logger);
     log_info(logger, "Servidor listo para recibir al cliente");

@@ -34,12 +34,19 @@ static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t priorid
     return resultado;
 }
 
-worker* seleccionar_worker(t_list* lista_workers, uint8_t prioridad_query){
-    worker* libre = seleccionar_worker_libre(lista_workers);
-    if(libre != NULL) return libre;
-
-    return worker_con_menor_prioridad(lista_workers, prioridad_query);
+worker* seleccionar_worker(t_list* lista_workers, uint8_t prioridad_query, char* algoritmo_planificacion){
+    if(strcmp(algoritmo_planificacion, "FIFO") == 0){//CASO FIFO ENTONCES SOLO AGARRA WORKERS LIBRES
+        return seleccionar_worker_libre(lista_workers);
     }
+    else if(strcmp(algoritmo_planificacion, "PRIORIDADES") == 0){// CASO PRIORIDADES ENTONCES AGARRA WORKERS LIBRES Y SI NO HAY DESALOJA AL DE MENOR PRIORIDAD
+        worker* libre = seleccionar_worker_libre(lista_workers);
+        if(libre != NULL) return libre;
+        return worker_con_menor_prioridad(lista_workers, prioridad_query);
+    }
+    else{
+        return NULL;
+    }
+}
 
 void log_estado_workers(t_list* lista_workers, t_log* logger) {
     for (int i = 0; i < list_size(lista_workers); i++) {
@@ -55,6 +62,6 @@ PCB* desalojar_worker(worker *worker_prueba){
 }
 void interrumpir(worker* worker_prueba){
     uint32_t desalojo = DESALOJAR;
-    send(worker_prueba->cpu_fd,&(desalojo),,);
+   // send(worker_prueba->cpu_fd,&(desalojo),,);
 
 }

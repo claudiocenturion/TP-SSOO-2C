@@ -4,6 +4,8 @@ t_list* lista_workers;
 t_list* lista_querys;
 t_queue *cola_ready;
 
+extern char* ALGORITMO_PLANIFICACION;	
+
 void inicializar_listas(void){
     lista_workers = list_create();
     lista_querys = list_create();
@@ -101,12 +103,12 @@ void* atender_cliente(void* args_ptr) {
             queue_push(cola_ready,query);    
             log_warning(logger,"Entra a la cola de READY");
             log_estado_workers( lista_workers, logger);
-            worker *worker_prueba = seleccionar_worker(lista_workers, prioridad);
+            worker *worker_prueba = seleccionar_worker(lista_workers, prioridad, ALGORITMO_PLANIFICACION);
             
             if(worker_prueba!=NULL){
                 if(worker_prueba->libre==false){
                     log_warning(logger, "SE DESALOJA EL WORKER %d", worker_prueba->id);
-                    query = desalojar_worker(worker_prueba);
+                  //  query = desalojar_worker(worker_prueba);
                     //la funcion de desalojar worker nos devuelve un PCB query->pc = 
                     
                 }
