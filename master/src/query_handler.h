@@ -27,4 +27,24 @@ t_paquete* crear_paquete_query(uint32_t path_len, const char* path, uint8_t quer
 
 void reenviar_query_al_worker(int fd_worker, uint32_t path_len, const char* path, uint8_t query_id);
 
+// =========================
+// PCB: serialización y deserialización Master <-> Worker
+// Protocolo payload (en orden):
+// [int32_t fd_query]
+// [uint32_t path_length]
+// [char path_query[path_length]]
+// [uint8_t estado]
+// [int32_t tiempo_esperando]
+// [uint8_t id]
+// [int32_t prioridad]
+// [uint8_t pc]
+// =========================
+t_buffer* crear_buffer_pcb(const PCB* pcb);
+PCB* deserializar_pcb_de_buffer(t_buffer* buffer);
+t_paquete* crear_paquete_pcb(const PCB* pcb, op_code codigo);
+
+// Envío/Recepción de PCB por socket (usa utils: recibir_operacion/recibir_buffer)
+void enviar_pcb(int fd_destino, const PCB* pcb, op_code codigo);
+PCB* recibir_pcb(int fd_origen, int* out_op_code);
+
 #endif
