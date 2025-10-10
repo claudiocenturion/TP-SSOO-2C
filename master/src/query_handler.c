@@ -1,4 +1,4 @@
-#include "query_handler.h"
+/*#include "query_handler.h"
 #include "estructuras_modulos.h"
 #include <utils/cliente.h>
 #include <utils/servidor.h>
@@ -205,3 +205,4 @@ PCB* recibir_pcb(int fd_origen, int* out_op_code) {
     free(payload);
     return pcb;
 }
+*/

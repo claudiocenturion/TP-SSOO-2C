@@ -5,7 +5,7 @@
 
 uint8_t PC = 0;// PENSAR COMO HACER PARA RESETEAR ESTE PC CADA VEZ QUE SE DESALOJE Y TERMINA UNA QUERY
 
-void ciclo_worker(int conexion_master, t_log* logger) {
+/*void ciclo_worker(int conexion_master, t_log* logger) {
     while (1) {
         int size;
         query * query_prueba = malloc(sizeof(query));
@@ -34,6 +34,138 @@ void ciclo_worker(int conexion_master, t_log* logger) {
         
         free(query_prueba);
     }
+}*/
+bool detener_ejecucion = false;
+pthread_mutex_t mutex_control = PTHREAD_MUTEX_INITIALIZER;
+int conexion_master_global = -1;
+
+// ---------------- Función: hilo escucha master ---------------- //
+void* hilo_escucha_master(void* arg, t_log* logger) {
+    int conexion_master = *(int*)arg;
+
+    while (1) {
+        uint32_t codigo;
+        if (recv(conexion_master, &codigo, sizeof(uint32_t), MSG_WAITALL) <= 0) {
+            printf("Desconectado del master o error en recv\n");
+            break;
+        }
+
+        switch (codigo) {
+            case DESALOJO:
+                printf("Recibí señal de DESALOJO del master\n");
+                pthread_mutex_lock(&mutex_control);
+                detener_ejecucion = true;
+                pthread_mutex_unlock(&mutex_control);
+                int size;
+                char* path = recibir_buffer(&size, conexion_master);
+                if (!path) {
+                    log_error(logger, "Error al recibir path.");
+                    
+                }
+
+                uint8_t id_query;
+                if (recv(conexion_master, &id_query, sizeof(uint8_t), MSG_WAITALL) <= 0) {
+                    log_error(logger, "Error al recibir id_query.");
+                    free(path);
+                    
+                }
+                break;
+
+            default:
+                printf("Código desconocido: %d\n", codigo);
+                break;
+        }
+    }
+
+    return NULL;
+}
+
+void ciclo_worker(int conexion_master, t_log* logger) {
+    conexion_master_global = conexion_master;
+
+    // Crear hilo para escuchar mensajes del master
+    pthread_t hilo_escucha;
+    pthread_create(&hilo_escucha, NULL, hilo_escucha_master, &conexion_master);
+    pthread_detach(hilo_escucha);
+
+    // Hilo principal: espera paths de querys
+    while (1) {
+        uint32_t codigo;
+        if (recv(conexion_master, &codigo, sizeof(uint32_t), MSG_WAITALL) <= 0) {
+            log_error(logger, "Error o desconexión con master.");
+            break;
+        }
+
+        switch (codigo) {
+            case QUERY_PATH2: {
+                int size;
+                char* path = recibir_buffer(&size, conexion_master);
+                if (!path) {
+                    log_error(logger, "Error al recibir path.");
+                    break;
+                }
+
+                uint8_t id_query;
+                if (recv(conexion_master, &id_query, sizeof(uint8_t), MSG_WAITALL) <= 0) {
+                    log_error(logger, "Error al recibir id_query.");
+                    free(path);
+                    break;
+                }
+
+                pthread_mutex_lock(&mutex_control);
+                detener_ejecucion = false; // reset antes de ejecutar
+                pthread_mutex_unlock(&mutex_control);
+
+                log_info(logger, "Ejecutando QUERY %d: %s", id_query, path);
+                leer_archivo_query(path, logger, conexion_master, id_query);
+                free(path);
+                break;
+            }
+
+            default:
+                log_warning(logger, "Opcode desconocido: %d", codigo);
+                break;
+        }
+    }
+}
+
+void leer_archivo_query(const char* path, t_log* logger, int conexion_master, uint8_t id_query) {
+    FILE* archivo = fopen(path, "r");
+    if (!archivo) {
+        perror("No se pudo abrir el archivo de query");
+        return;
+    }
+
+    char linea[256];
+
+    while (fgets(linea, sizeof(linea), archivo) != NULL) {
+        // Chequeamos si el master pidió desalojo
+        pthread_mutex_lock(&mutex_control);
+        bool stop = detener_ejecucion;
+        pthread_mutex_unlock(&mutex_control);
+
+        if (stop) {
+            log_warning(logger, "Desalojo detectado, deteniendo query %d", id_query);
+            uint32_t op = QUERY_DESALOJADA;
+            send(conexion_master, &op, sizeof(uint32_t), 0);
+
+            fclose(archivo);
+            return;
+        }
+
+        linea[strcspn(linea, "\r\n")] = '\0';
+        log_info(logger, "Ejecutando instrucción: %s", linea);
+
+        // Simular trabajo
+        usleep(1000000); // 1 segundo por instrucción
+    }
+
+    fclose(archivo);
+
+    // Si terminó sin desalojo
+    uint32_t op = QUERY_DESALOJADA;
+    send(conexion_master, &op, sizeof(uint32_t), 0);
+    log_info(logger, "Query %d finalizada correctamente", id_query);
 }
 int main(int argc, char* argv[]) {
     t_config* config;

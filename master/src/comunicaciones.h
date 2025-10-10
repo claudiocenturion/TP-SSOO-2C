@@ -11,7 +11,7 @@ typedef struct {
 
 typedef enum{
     DESALOJAR =7,
-    QUERY_FINISH =8 
+    QUERY_FINISH =10 
 }op_code_query;
 
 void registrar_modulo(int cliente_fd, int handshake, t_log* logger);

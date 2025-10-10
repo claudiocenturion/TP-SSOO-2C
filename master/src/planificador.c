@@ -55,13 +55,15 @@ void log_estado_workers(t_list* lista_workers, t_log* logger) {
                  w->id, w->libre ? 1 : 0, (unsigned)w->prioridad, w->cpu_fd);
     }
 }
-PCB* desalojar_worker(worker *worker_prueba){
+/*PCB* desalojar_worker(worker *worker_prueba){
     //interrumpir al worker_prueba
     //guardar el contexto de worker_prueba, es decir de la query que estaba ejecutando. Y actualizarlo en el master
     //
-}
+}*/
 void interrumpir(worker* worker_prueba){
-    uint32_t desalojo = DESALOJAR;
-   // send(worker_prueba->cpu_fd,&(desalojo),,);
-
+    uint32_t desalojo = 9;
+    //uint32_t path_query = 1;
+    printf("SE ESTA DESALOJANDOOOOOOOOO");
+    send(worker_prueba->cpu_fd,&(desalojo),sizeof(int32_t),0);
+    //send(worker_prueba->cpu_fd,&(path_query),sizeof(int32_t),0);
 }

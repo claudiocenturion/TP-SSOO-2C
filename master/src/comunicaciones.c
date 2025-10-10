@@ -60,6 +60,7 @@ void* atender_cliente(void* args_ptr) {
     argumentos_hilo* args = (argumentos_hilo*) args_ptr;
     int *cliente_fd = malloc(sizeof(int));
     *cliente_fd = args->cliente_fd;
+    int32_t query_path = 1;
     t_log* logger = args->unLogger;
     free(args);
 
@@ -108,22 +109,38 @@ void* atender_cliente(void* args_ptr) {
             if(worker_prueba!=NULL){
                 if(worker_prueba->libre==false){
                     log_warning(logger, "SE DESALOJA EL WORKER %d", worker_prueba->id);
-                  //  query = desalojar_worker(worker_prueba);
+                    //query = desalojar_worker(worker_prueba);
+                    interrumpir(worker_prueba);
                     //la funcion de desalojar worker nos devuelve un PCB query->pc = 
-                    
+                    queue_pop(cola_ready);
+                    log_warning(logger,"SALE de la cola de READY");
+                    worker_prueba->libre = false;
+                    worker_prueba->prioridad = prioridad;
+                    query->estado=EXEC;
+                    log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
+                    send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);
+                    send(worker_prueba->cpu_fd, path, path_len, 0);
+                    send(worker_prueba->cpu_fd, &(query->id), sizeof(uint8_t), 0);
+                    log_warning(logger,"Se envio el ID de la QUERY al worker");
+                    printf("EL PATH SE MANDO\n");
+                    log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
                 }
+                else{
                 queue_pop(cola_ready);
                 log_warning(logger,"SALE de la cola de READY");
                 worker_prueba->libre = false;
                 worker_prueba->prioridad = prioridad;
                 query->estado=EXEC;
                 log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
+                send(worker_prueba->cpu_fd, &query_path, sizeof(uint32_t), 0);
                 send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);
                 send(worker_prueba->cpu_fd, path, path_len, 0);
                 send(worker_prueba->cpu_fd, &(query->id), sizeof(uint8_t), 0);
                 log_warning(logger,"Se envio el ID de la QUERY al worker");
                 printf("EL PATH SE MANDO\n");
                 log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
+                }
+                
             }
             else{log_error(logger, "No hay WORKER DISPONIBLE, no se puede reenviar el path");
             log_warning(logger, "El worker NO DISPONIBLE es %p", worker_prueba);
