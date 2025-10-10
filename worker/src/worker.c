@@ -3,7 +3,38 @@
 #include "query_interpreter.h"
 #include "enviar_worker.h"
 
+#define MAX_LINE 256
 uint8_t PC = 0;// PENSAR COMO HACER PARA RESETEAR ESTE PC CADA VEZ QUE SE DESALOJE Y TERMINA UNA QUERY
+
+static int realizar_handshake(int conexion, t_log* logger, int32_t codigo_handshake) {
+    send(conexion, &codigo_handshake, sizeof(int32_t), 0);
+    int32_t result;
+    recv(conexion, &result, sizeof(int32_t), MSG_WAITALL);
+    if (result == 0) {
+        log_info(logger, "Handshake OK");
+        return 0;
+    } else {
+        log_error(logger, "Handshake ERROR");
+        return -1;
+    }
+}
+
+static int handshake_master(int conexion_master, t_log* logger, uint16_t id_worker) {
+    int32_t handshake = WORKER;
+    if (realizar_handshake(conexion_master, logger, handshake) != 0) return -1;
+    enviar_identificador(conexion_master, id_worker);
+    return 0;
+}
+
+static int handshake_storage(int conexion_storage, t_log* logger, uint16_t id_worker, uint32_t* out_block_size) {
+    int32_t handshake = WORKER;
+    if (realizar_handshake(conexion_storage, logger, handshake) != 0) return -1;
+    uint32_t block_size = recibir_tamanio_bloque(conexion_storage);
+    log_info(logger, "Tamaño de bloque recibido de STORAGE: %d", block_size);
+    enviar_identificador(conexion_storage, id_worker);
+    if (out_block_size) *out_block_size = block_size;
+    return 0;
+}
 
 void ciclo_worker(int conexion_master, t_log* logger) {
     while (1) {
@@ -72,54 +103,18 @@ int main(int argc, char* argv[]) {
     *conexion_master = crear_conexion(IP_MASTER, PUERTO_MASTER);
 
     *conexion_storage = crear_conexion(IP_STORAGE, PUERTO_STORAGE);
-    
-    int32_t handshake = WORKER;
 
-
-    send(*conexion_master, &handshake, sizeof(int32_t), 0);
-    
-    int32_t result;
-    recv(*conexion_master, &result, sizeof(int32_t), MSG_WAITALL);
-
-     if (result == 0) {
-        log_info(logger, "Handshake OK");
-    } else {
-        log_error(logger, "Handshake ERROR");
+    if (handshake_master(*conexion_master, logger, id_worker) != 0) {
+        // si falla handshake, continuar para mostrar error coherente con lo existente
     }
-    enviar_identificador(*conexion_master, id_worker);
-    //HANDSHAKE PARA STORAGE
-    send(*conexion_storage, &handshake, sizeof(int32_t), 0);
-    recv(*conexion_storage, &result, sizeof(int32_t), MSG_WAITALL);
-    
-
-    if (result == 0) {
-        log_info(logger, "Handshake OK");
-    } else {
-        log_error(logger, "Handshake ERROR");
+    uint32_t block_size;
+    if (handshake_storage(*conexion_storage, logger, id_worker, &block_size) != 0) {
+        // idem
     }
-    uint32_t block_size = recibir_tamanio_bloque(*conexion_storage);
-    log_info(logger, "Tamaño de bloque recibido de STORAGE: %d", block_size);
-    enviar_identificador(*conexion_storage, id_worker);
     
     paquete(*conexion_master);
     paquete(*conexion_storage);
-
-    //int size;
-    //char* path = recibir_buffer(&size, *conexion_master);//RECIBIR PATH
-
-    //log_info(logger, "Path recibido de QUERY: %s", path);
-    //uint8_t id_query;
-    //recv(*conexion_master, &id_query, sizeof(uint8_t), MSG_WAITALL);//RECIBIR ID_QUERY
-    //log_info(logger, "El id de QUERY es: %d", id_query);
-
-    //query* query = malloc(sizeof(query));
-    //query->id_query=id_query;
-    //query->path_query= path;
-
-    //leer_archivo_query(query->path_query);
-    //uint32_t query_finish=8;
     
-
     ciclo_worker(*conexion_master, logger);
 
     t_list* lista_conexiones = list_create();
