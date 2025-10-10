@@ -7,6 +7,7 @@
 #include <commons/collections/list.h>
 #include <utils/cliente.h>
 #include <utils/servidor.h>
+#include "estructuras_modulos.h"
 
 // =========================
 // ESTRUCTURAS DE DATOS

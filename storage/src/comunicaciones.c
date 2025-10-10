@@ -1,5 +1,8 @@
 #include "comunicaciones.h"
+#include "envios_worker.h"
 t_list* lista_workers;
+
+extern uint32_t BLOCK_SIZE;
 
 void inicializar_listas(void){
     lista_workers = list_create();
@@ -18,6 +21,8 @@ int hacer_handshake(int socket_cliente, t_log* logger) {
         return -1;
     }
     send(socket_cliente, &resultOk, sizeof(int32_t), 0);
+    enviar_tamanio_bloque(socket_cliente, BLOCK_SIZE);
+
 
     return handshake;
 }
@@ -85,7 +90,7 @@ void* atender_cliente(void* args_ptr) {
         case TRUNCATE:
         break;
 
-        case WRITE
+        case WRITE:
         break;
 
         case READ:

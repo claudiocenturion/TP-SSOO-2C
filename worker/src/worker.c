@@ -2,6 +2,7 @@
 #include <utils/cliente.h>
 #include "query_interpreter.h"
 #include "enviar_worker.h"
+
 uint8_t PC = 0;// PENSAR COMO HACER PARA RESETEAR ESTE PC CADA VEZ QUE SE DESALOJE Y TERMINA UNA QUERY
 
 void ciclo_worker(int conexion_master, t_log* logger) {
@@ -95,6 +96,8 @@ int main(int argc, char* argv[]) {
     } else {
         log_error(logger, "Handshake ERROR");
     }
+    uint32_t block_size = recibir_tamanio_bloque(*conexion_storage);
+    log_info(logger, "Tamaño de bloque recibido de STORAGE: %d", block_size);
     enviar_identificador(*conexion_storage, id_worker);
     
     paquete(*conexion_master);
