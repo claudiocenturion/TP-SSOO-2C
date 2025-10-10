@@ -56,15 +56,22 @@ int recibir_operacion(int socket_cliente) {
     }
 }
 
-void* recibir_buffer(int* size, int socket_cliente) {
+void* recibir_buffer(uint32_t* size, int socket_cliente) {
+    void* buffer;
+    recv(socket_cliente, size, sizeof(uint32_t), MSG_WAITALL);
+    buffer = malloc(*size);
+    recv(socket_cliente, buffer, *size, MSG_WAITALL);
+    return buffer;
+}
+/*void* recibir_buffer(int* size, int socket_cliente) {
     void* buffer;
     recv(socket_cliente, size, sizeof(int), MSG_WAITALL);
     buffer = malloc(*size);
     recv(socket_cliente, buffer, *size, MSG_WAITALL);
     return buffer;
-}
+}*/
 
-void recibir_mensaje(int socket_cliente, t_log* logger) {
+/*void recibir_mensaje(int socket_cliente, t_log* logger) {
     int size;
     char* buffer = recibir_buffer(&size, socket_cliente);
     log_info(logger, "Me llegó el mensaje %s", buffer);
@@ -92,10 +99,38 @@ char* recibir_mensaje_con_respuesta(int socket_cliente, t_log* logger) {
     free(buffer);
     
     return mensaje;
+}*/
+void recibir_mensaje(int socket_cliente, t_log* logger) {
+    uint32_t size;
+    char* buffer = recibir_buffer(&size, socket_cliente);
+    log_info(logger, "Me llegó el mensaje %s", buffer);
+    free(buffer);
 }
 
+void recibir_path(int socket_query, int socket_worker ,t_log* logger) {
+    uint32_t size;
+    char* buffer = recibir_buffer(&size, socket_query);
+    send(socket_worker,buffer, size ,0);
+    log_info(logger, "Me llegó el mensaje %s", buffer);
+    free(buffer);
+}
+
+
+char* recibir_mensaje_con_respuesta(int socket_cliente, t_log* logger) {
+    uint32_t size;
+    char* buffer = recibir_buffer(&size, socket_cliente);
+    if (buffer == NULL) {
+        return NULL;
+    }
+    
+    char* mensaje = malloc(size);
+    memcpy(mensaje, buffer, size);
+    free(buffer);
+    
+    return mensaje;
+}
 t_list* recibir_paquete(int socket_cliente) {
-    int size;
+    uint32_t size;
 	int desplazamiento = 0;
 	void * buffer;
 	t_list* valores = list_create();
@@ -116,6 +151,28 @@ t_list* recibir_paquete(int socket_cliente) {
     free(buffer);
     return valores;
 }
+/*t_list* recibir_paquete(int socket_cliente) {
+    int size;
+	int desplazamiento = 0;
+	void * buffer;
+	t_list* valores = list_create();
+	int tamanio;
+
+	buffer = recibir_buffer(&size, socket_cliente);
+	while(desplazamiento < size)
+	{
+		memcpy(&tamanio, buffer + desplazamiento, sizeof(int));
+		desplazamiento+=sizeof(int);
+		char* valor = malloc(tamanio);
+		memcpy(valor, buffer+desplazamiento, tamanio);
+		desplazamiento+=tamanio;
+		list_add(valores, valor);
+        
+    }
+    
+    free(buffer);
+    return valores;
+}*/
 
 void iterator(char* value) {
 	printf("Valor recibido: %s\n", value);
@@ -124,7 +181,6 @@ void iterator(char* value) {
 void iterator_int(int value) {
 	printf("Valor recibido: %d\n", value);
 }
-
 
 
 

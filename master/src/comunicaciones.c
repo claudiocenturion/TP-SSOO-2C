@@ -3,7 +3,8 @@
 t_list* lista_workers;
 t_list* lista_querys;
 t_queue *cola_ready;
-
+pthread_mutex_t mutex_query = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_worker = PTHREAD_MUTEX_INITIALIZER;
 extern char* ALGORITMO_PLANIFICACION;	
 
 void inicializar_listas(void){
@@ -60,7 +61,7 @@ void* atender_cliente(void* args_ptr) {
     argumentos_hilo* args = (argumentos_hilo*) args_ptr;
     int *cliente_fd = malloc(sizeof(int));
     *cliente_fd = args->cliente_fd;
-    int32_t query_path = 1;
+    uint32_t query_path = 1;
     t_log* logger = args->unLogger;
     free(args);
 
@@ -100,8 +101,10 @@ void* atender_cliente(void* args_ptr) {
             
             log_info(logger, "Registrado QUERY (fd=%d): path=%s prioridad=%d", *cliente_fd, path, prioridad);
             PCB *query = crear_pcb(*cliente_fd, path, path_len, prioridad);
+            pthread_mutex_lock(&mutex_query);
             list_add(lista_querys, query); //agregamos el path de la query a la cola 
             queue_push(cola_ready,query);    
+            pthread_mutex_unlock(&mutex_query);
             log_warning(logger,"Entra a la cola de READY");
             log_estado_workers( lista_workers, logger);
             worker *worker_prueba = seleccionar_worker(lista_workers, prioridad, ALGORITMO_PLANIFICACION);
@@ -111,16 +114,26 @@ void* atender_cliente(void* args_ptr) {
                     log_warning(logger, "SE DESALOJA EL WORKER %d", worker_prueba->id);
                     //query = desalojar_worker(worker_prueba);
                     interrumpir(worker_prueba);//MANDO EL 9
+
+                    uint32_t confirm;
+                    if(recv(worker_prueba->cpu_fd, &confirm, sizeof(uint32_t), MSG_WAITALL) <= 0 || confirm != 10){
+                    log_error(logger, "No se recibió confirmación de desalojo del worker %d", worker_prueba->id);
+                    // Podrías manejar error o intentar reasignar
+                    break;
+                    }
+                    log_info(logger, "Worker %d desalojado correctamente", worker_prueba->id);
                     //la funcion de desalojar worker nos devuelve un PCB query->pc = 
+                    pthread_mutex_lock(&mutex_query);
                     queue_pop(cola_ready);
+                    pthread_mutex_unlock(&mutex_query);
                     log_warning(logger,"SALE de la cola de READY");
                     worker_prueba->libre = false;
                     worker_prueba->prioridad = prioridad;
                     query->estado=EXEC;
                     log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
 
-                    uint32_t cancelar_query = 2;
-                    send(worker_prueba->cpu_fd,&(cancelar_query),sizeof(int32_t),0);
+                    uint32_t cancelar_query = 1;
+                    send(worker_prueba->cpu_fd,&(cancelar_query), sizeof(uint32_t), 0);
                     
                     send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);
                     log_info(logger, "El path length que se envio es: %d", path_len);
@@ -132,7 +145,9 @@ void* atender_cliente(void* args_ptr) {
                     log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
                 }
                 else{
+                pthread_mutex_lock(&mutex_query);
                 queue_pop(cola_ready);
+                pthread_mutex_unlock(&mutex_query);
                 log_warning(logger,"SALE de la cola de READY");
                 worker_prueba->libre = false;
                 worker_prueba->prioridad = prioridad;
@@ -160,7 +175,9 @@ void* atender_cliente(void* args_ptr) {
             lista = recibir_paquete(*cliente_fd);
             uint16_t identificador = *(uint16_t*) list_get(lista, 0);
             worker* worker_nuevo = crear_worker(identificador,*cliente_fd);
+            pthread_mutex_lock(&mutex_worker);
             list_add(lista_workers, worker_nuevo);
+            pthread_mutex_unlock(&mutex_worker);
             log_info(logger,"Se conecta el Worker %d - Cantidad total de Workers: %d",worker_nuevo->id, list_size(lista_workers));
             break;
 
@@ -185,7 +202,9 @@ void* atender_cliente(void* args_ptr) {
 
                 // sacar query de cola de ready
                 if (!queue_is_empty(cola_ready)) {
+                    pthread_mutex_lock(&mutex_query);
                     PCB* query_next = (PCB*) queue_pop(cola_ready);
+                    pthread_mutex_unlock(&mutex_query);
                     log_info(logger, "Asignando Query %d desde READY al Worker %d",
                             query_next->id, worker_terminado->id);    
 
@@ -195,6 +214,7 @@ void* atender_cliente(void* args_ptr) {
                     uint32_t path_len = query_next->path_length;
                     printf("EL PATH LENGTH ES: %d\n", path_len);
                     printf("EL PATH ES: %s\n", query_next->path_query);
+                    send(worker_terminado->cpu_fd, &query_path, sizeof(uint32_t), 0);
                     send(worker_terminado->cpu_fd, &path_len, sizeof(uint32_t), 0);
                     send(worker_terminado->cpu_fd, query_next->path_query, path_len, 0);
                     send(worker_terminado->cpu_fd, &(query_next->id), sizeof(uint8_t), 0);

@@ -2,7 +2,11 @@
 #define _QUERY_INTERPRETER_
 #include <stdint.h>
 #include <commons/log.h>
-
+typedef struct {
+    char* path;
+    uint8_t pc;
+    uint8_t id_query;
+} query_pendiente;
 typedef enum{
     CREATE,
     TRUNCATE,
@@ -38,8 +42,9 @@ typedef struct{
     char* contenido;
 }probando;
 
-//void leer_archivo_query(query *query_prueba);// funcion para SIMULAR que "ejecuta"
-void leer_archivo_queryleer_archivo_query(char* path,t_log* logger, int conexion_master, int id_query);
+
+//void leer_archivo_queryleer_archivo_query(char* path,t_log* logger, int conexion_master, int id_query);
+void leer_archivo_queryleer_archivo_query(query_pendiente* query,t_log* logger, int conexion_master);
 void ejecutar_instrucciones(void);
 
 #endif
