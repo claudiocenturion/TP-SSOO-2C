@@ -1,5 +1,6 @@
 #include "comunicaciones.h"
 #include "planificador.h"
+#include "query_handler.h"
 t_list* lista_workers;
 t_list* lista_querys;
 t_queue *cola_ready;
@@ -89,15 +90,13 @@ void* atender_cliente(void* args_ptr) {
 
         case QUERY:
             
-            // Recibir paquete con path y prioridad
-            lista = recibir_paquete(*cliente_fd);
-            
-            uint32_t path_len = *(uint32_t*) list_get(lista, 0);
-            char* path_original = list_get(lista, 1);
-            char* path = strdup(path_original);
-            uint8_t prioridad = *(uint8_t*) list_get(lista, 2);
+            t_query_info info = recibir_datos_query(*cliente_fd);
+            uint32_t path_len = info.path_len;
+            char* path = info.path;
+            uint8_t prioridad = info.prioridad;
             
             log_info(logger, "Registrado QUERY (fd=%d): path=%s prioridad=%d", *cliente_fd, path, prioridad);
+            
             PCB *query = crear_pcb(*cliente_fd, path, path_len, prioridad);
             list_add(lista_querys, query); //agregamos el path de la query a la cola 
             queue_push(cola_ready,query);    
@@ -118,18 +117,15 @@ void* atender_cliente(void* args_ptr) {
                 worker_prueba->prioridad = prioridad;
                 query->estado=EXEC;
                 log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
-                send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);
-                send(worker_prueba->cpu_fd, path, path_len, 0);
-                send(worker_prueba->cpu_fd, &(query->id), sizeof(uint8_t), 0);
-                log_warning(logger,"Se envio el ID de la QUERY al worker");
-                printf("EL PATH SE MANDO\n");
+                // Enviar PCB completo al worker manteniendo el mismo contenido que antes
+                enviar_pcb(worker_prueba->cpu_fd, query, QUERY);
+                log_warning(logger,"Se envió el PCB de la QUERY al worker");
                 log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
             }
             else{log_error(logger, "No hay WORKER DISPONIBLE, no se puede reenviar el path");
             log_warning(logger, "El worker NO DISPONIBLE es %p", worker_prueba);
             } 
             //free(worker_prueba);
-            list_destroy_and_destroy_elements(lista, free);
             free(path);
             break;
 
@@ -169,12 +165,8 @@ void* atender_cliente(void* args_ptr) {
                     query_next->estado = EXEC;
                     worker_terminado->libre = false;
 
-                    uint32_t path_len = query_next->path_length;
-                    printf("EL PATH LENGTH ES: %d\n", path_len);
-                    printf("EL PATH ES: %s\n", query_next->path_query);
-                    send(worker_terminado->cpu_fd, &path_len, sizeof(uint32_t), 0);
-                    send(worker_terminado->cpu_fd, query_next->path_query, path_len, 0);
-                    send(worker_terminado->cpu_fd, &(query_next->id), sizeof(uint8_t), 0);
+                    // Enviar PCB completo al worker con la nueva asignación
+                    enviar_pcb(worker_terminado->cpu_fd, query_next, QUERY);
 
                     log_info(logger, "Se envia la Query <%d> al Worker <%d>",
                             query_next->id, worker_terminado->id);

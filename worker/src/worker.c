@@ -7,32 +7,33 @@ uint8_t PC = 0;// PENSAR COMO HACER PARA RESETEAR ESTE PC CADA VEZ QUE SE DESALO
 
 void ciclo_worker(int conexion_master, t_log* logger) {
     while (1) {
-        int size;
-        query * query_prueba = malloc(sizeof(query));
-        query_prueba->path_query = recibir_buffer(&size, conexion_master); // Espera path del master
-        if (query_prueba->path_query == NULL) {
-            log_error(logger, "Error al recibir path o conexión cerrada.");
+        int op_code;
+        PCB* pcb = recibir_pcb(conexion_master, &op_code);
+        if (pcb == NULL) {
+            log_error(logger, "Error al recibir PCB o conexión cerrada.");
             break;
         }
-        log_info(logger, "Path recibido de QUERY: %s", query_prueba->path_query);
-
-        
-        if (recv(conexion_master, &(query_prueba->id_query), sizeof(uint8_t), MSG_WAITALL) <= 0) {
-            log_error(logger, "Error al recibir id_query o conexión cerrada.");
-            free(query_prueba->path_query);
-            break;
-        }
-        log_info(logger, "El id de QUERY es: %d", query_prueba->id_query);
+        // Mantener el comportamiento: loguear path e id de la query
+        log_info(logger, "Path recibido de QUERY: %s", pcb->path_query);
+        log_info(logger, "El id de QUERY es: %d", pcb->id);
 
         // Simular ejecución de la query
-        leer_archivo_query(query_prueba); // O tu función real de ejecución
+        // Construir estructura query esperada por el intérprete a partir del PCB
+        query query_local;
+        query_local.id_query = pcb->id;
+        query_local.path_query = pcb->path_query;
+        query_local.pc = pcb->pc;
+
+        leer_archivo_query(&query_local); // Simulación/ejecución usando la misma interfaz existente
         usleep(7000000); // Simula ejecución (7 segundos)
 
         // Avisar al master que terminó
         uint32_t query_finish = 8; // Usá el mismo valor que espera el master
         send(conexion_master, &query_finish, sizeof(uint32_t), 0);
         
-        free(query_prueba);
+        // Liberar memoria del PCB recibido (path_query ya usado por query_local)
+        free(query_local.path_query);
+        free(pcb);
     }
 }
 int main(int argc, char* argv[]) {

@@ -32,7 +32,27 @@ t_query_info recibir_query_desde_querycontrol(t_buffer* buffer) {
 }
 
 
-// SERIALIZAR QUERY PARA ENVÍO
+
+t_query_info recibir_datos_query(int fd_origen) {
+    t_query_info query_info = {0};
+
+    
+    t_list* lista = recibir_paquete(fd_origen);
+    
+    uint32_t path_len = *(uint32_t*) list_get(lista, 0);
+    char* path_original = list_get(lista, 1);
+    uint8_t prioridad = *(uint8_t*) list_get(lista, 2);
+
+    query_info.path_len = path_len;
+    query_info.path = strdup(path_original);
+    query_info.prioridad = prioridad;
+
+    list_destroy_and_destroy_elements(lista, free);
+
+    return query_info;
+}
+
+
 t_buffer* crear_buffer_query(uint32_t path_len, const char* path, uint8_t query_id) {
     t_buffer* buffer = malloc(sizeof(t_buffer));
     
@@ -56,7 +76,7 @@ t_buffer* crear_buffer_query(uint32_t path_len, const char* path, uint8_t query_
     return buffer;
 }
 
-// DESERIALIZAR QUERY RECIBIDA
+
 void deserializar_query_buffer(t_buffer* buffer, uint32_t* path_len, char* path, uint8_t* query_id) {
     int desplazamiento = 0;
     
@@ -92,9 +112,7 @@ void reenviar_query_al_worker(int fd_worker, uint32_t path_len, const char* path
     eliminar_paquete(paquete);
 }
 
-// =========================
-// PCB: serialización/deserialización
-// =========================
+
 t_buffer* crear_buffer_pcb(const PCB* pcb) {
     // Calcular tamaño del payload
     uint32_t path_length = pcb->path_length;
