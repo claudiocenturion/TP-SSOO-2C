@@ -78,6 +78,22 @@ void* atender_cliente(void* args_ptr) {
             puts("DEBUG\n");
             log_info(logger,"Se conecta el Worker %d - Cantidad total de Workers: %d",worker_nuevo->id, list_size(lista_workers));
             break;
+        
+        case CREATE:
+        break;
+        
+        case TRUNCATE:
+        break;
+
+        case WRITE
+        break;
+
+        case READ:
+        break;
+        
+        case TAG:
+        break;
+        
 
         case -1:
             desconectar_modulo(handshake, *cliente_fd, logger);
