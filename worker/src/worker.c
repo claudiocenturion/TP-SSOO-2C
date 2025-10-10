@@ -56,19 +56,22 @@ void* hilo_escucha_master(void* arg, t_log* logger) {
                 pthread_mutex_lock(&mutex_control);
                 detener_ejecucion = true;
                 pthread_mutex_unlock(&mutex_control);
+                printf("Desalojo recibido del master\n");
+                break;
+
+                case QUERY:  // Nueva query (después del desalojo)
+                // Aquí sí recibir path e id_query
                 int size;
                 char* path = recibir_buffer(&size, conexion_master);
-                if (!path) {
-                    log_error(logger, "Error al recibir path.");
-                    
-                }
-
+                log_info(logger, "Path NUEVO recibido de QUERY: %s", path);
                 uint8_t id_query;
                 if (recv(conexion_master, &id_query, sizeof(uint8_t), MSG_WAITALL) <= 0) {
                     log_error(logger, "Error al recibir id_query.");
                     free(path);
                     
                 }
+                log_info(logger, "Id de QUERY NUEVO recibido de QUERY: %d", id_query);
+                // ... resto del código
                 break;
 
             default:

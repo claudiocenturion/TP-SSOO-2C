@@ -110,7 +110,7 @@ void* atender_cliente(void* args_ptr) {
                 if(worker_prueba->libre==false){
                     log_warning(logger, "SE DESALOJA EL WORKER %d", worker_prueba->id);
                     //query = desalojar_worker(worker_prueba);
-                    interrumpir(worker_prueba);
+                    interrumpir(worker_prueba);//MANDO EL 9
                     //la funcion de desalojar worker nos devuelve un PCB query->pc = 
                     queue_pop(cola_ready);
                     log_warning(logger,"SALE de la cola de READY");
@@ -118,8 +118,14 @@ void* atender_cliente(void* args_ptr) {
                     worker_prueba->prioridad = prioridad;
                     query->estado=EXEC;
                     log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
+
+                    uint32_t cancelar_query = 2;
+                    send(worker_prueba->cpu_fd,&(cancelar_query),sizeof(int32_t),0);
+                    
                     send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);
+                    log_info(logger, "El path length que se envio es: %d", path_len);
                     send(worker_prueba->cpu_fd, path, path_len, 0);
+                    log_info(logger, "El path que se envio es: %s", path);
                     send(worker_prueba->cpu_fd, &(query->id), sizeof(uint8_t), 0);
                     log_warning(logger,"Se envio el ID de la QUERY al worker");
                     printf("EL PATH SE MANDO\n");
