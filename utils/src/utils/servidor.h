@@ -22,5 +22,6 @@ int recibir_operacion(int socket_cliente);
 void* recibir_buffer(uint32_t* size, int socket_cliente);
 void iterator(char* value);
 void iterator_int(int value);
+void recibir_mensaje_worker(int socket_cliente, t_log* logger);
 
 #endif

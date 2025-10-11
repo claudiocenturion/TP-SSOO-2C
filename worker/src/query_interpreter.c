@@ -47,8 +47,8 @@
     // en esta parte hacer el query_finish xq salio del while -> quiere decir que ejecuto todas las instrucciones
 
     fclose(archivo);
-}*/
-
+}
+*/
 /*
 mandar a ejecutar instrucciones 
 void ejecutar_instrucciones();

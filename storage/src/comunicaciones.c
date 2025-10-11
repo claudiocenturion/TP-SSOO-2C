@@ -85,18 +85,23 @@ void* atender_cliente(void* args_ptr) {
             break;
         
         case CREATE:
+            recibir_mensaje_worker(*cliente_fd, logger);
         break;
         
         case TRUNCATE:
+            recibir_mensaje_worker(*cliente_fd, logger);
         break;
 
         case WRITE:
+            recibir_mensaje_worker(*cliente_fd, logger);
         break;
 
         case READ:
+            recibir_mensaje_worker(*cliente_fd, logger);
         break;
         
         case TAG:
+            recibir_mensaje_worker(*cliente_fd, logger);
         break;
         
 

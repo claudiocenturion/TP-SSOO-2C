@@ -103,7 +103,7 @@ char* recibir_mensaje_con_respuesta(int socket_cliente, t_log* logger) {
 void recibir_mensaje(int socket_cliente, t_log* logger) {
     uint32_t size;
     char* buffer = recibir_buffer(&size, socket_cliente);
-    log_info(logger, "Me llegó el mensaje %s", buffer);
+    log_info(logger, "Me llegó el mensajeoooo %s", buffer);
     free(buffer);
 }
 
@@ -112,6 +112,26 @@ void recibir_path(int socket_query, int socket_worker ,t_log* logger) {
     char* buffer = recibir_buffer(&size, socket_query);
     send(socket_worker,buffer, size ,0);
     log_info(logger, "Me llegó el mensaje %s", buffer);
+    free(buffer);
+}
+
+void recibir_mensaje_worker(int socket_cliente, t_log* logger)
+{
+    int codigo_operacion;
+    if (recv(socket_cliente, &codigo_operacion, sizeof(int), MSG_WAITALL) <= 0)
+        return;
+
+    int size;
+    if (recv(socket_cliente, &size, sizeof(int), MSG_WAITALL) <= 0)
+        return;
+
+    char* buffer = malloc(size);
+    if (recv(socket_cliente, buffer, size, MSG_WAITALL) <= 0) {
+        free(buffer);
+        return;
+    }
+
+    log_info(logger, "Me llego del worker: %s ", buffer);
     free(buffer);
 }
 
