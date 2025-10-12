@@ -9,6 +9,13 @@
 #include <unistd.h>
 #include <sys/socket.h>
 #include <netdb.h>
+
+
+void enviar_query_al_worker(int worker_fd, PCB* query) {
+    int32_t codigo = QUERY;
+    send(worker_fd, &codigo, sizeof(int32_t), 0);
+    enviar_pcb(worker_fd, query, QUERY);
+}
 // RECIBIR QUERY DESDE QUERYCONTROL
 t_query_info recibir_query_desde_querycontrol(t_buffer* buffer) {
     t_query_info query_info;

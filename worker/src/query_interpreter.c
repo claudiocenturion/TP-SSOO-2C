@@ -5,63 +5,51 @@
 #include <sys/file.h>
 #include <string.h>
 #include <unistd.h>
+#include <commons/log.h>
+#include <pthread.h>
+#include <stdbool.h>
+#include <semaphore.h>
+#include <utils/cliente.h>
 
 #define MAX_LINE 256
-void leer_archivo_query(query* q) {
-    FILE* archivo = fopen(q->path_query, "r");
-    if (archivo == NULL) {
-        printf("No se pudo abrir el archivo de query: %s\n", q->path_query);
+extern bool detener_ejecucion;
+extern pthread_mutex_t mutex_control;
+
+void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master) {
+    FILE* archivo = fopen(query_ejecutar->path_query, "r");
+    if (!archivo) {
+        log_error(logger, "No se pudo abrir el archivo %s", query_ejecutar->path_query);
         return;
     }
 
-    printf("== Iniciando ejecución de QUERY (id=%d) ==\n\n", q->id_query);
+    char linea[256];
+    while (fgets(linea, sizeof(linea), archivo) != NULL) {
+        pthread_mutex_lock(&mutex_control);
+        bool stop = detener_ejecucion;
+        pthread_mutex_unlock(&mutex_control);
 
-    char linea[MAX_LINE];
-    int linea_actual = 0;
+        if (stop) {
+            log_warning(logger, "Desalojo detectado durante la ejecución de %d", query_ejecutar->id);
+            uint32_t op = 10;
+            printf("SE ESTA DESALOJANDOOOOOOOOO");
+            send(conexion_master, &op, sizeof(uint32_t), 0);
+            printf("SE ENVIO EL DESALOJO AL MASTER");
+            //guardar_pcb(query_ejecutar->id_query,query_ejecutar->path, query_ejecutar->pc);
+            //enviar pcb al master
+            fclose(archivo);
+            return;
+        }
 
-    while (fgets(linea, sizeof(linea), archivo)) {
-        linea[strcspn(linea, "\n")] = '\0'; // quitar salto de línea
-
-        if (strlen(linea) == 0)
-            continue; // ignorar líneas vacías
-
-        linea_actual++;
-        printf("Línea %d -> Ejecutando: %s\n", linea_actual, linea);
-
-        // obtener comando principal
-        char comando[MAX_LINE];
-        sscanf(linea, "%s", comando);
-
-        if (strcmp(comando, "CREATE") == 0)
-            printf("  > Creando recurso...\n");
-        else if (strcmp(comando, "TRUNCATE") == 0)
-            printf("  > Truncando recurso...\n");
-        else if (strcmp(comando, "WRITE") == 0)
-            printf("  > Escribiendo en recurso...\n");
-        else if (strcmp(comando, "FLUSH") == 0)
-            printf("  > Flusheando...\n");
-        else if (strcmp(comando, "COMMIT") == 0)
-            printf("  > Commit realizado.\n");
-        else if (strcmp(comando, "READ") == 0)
-            printf("  > Leyendo datos...\n");
-        else if (strcmp(comando, "TAG") == 0)
-            printf("  > Etiquetando recurso...\n");
-        else if (strcmp(comando, "DELETE") == 0)
-            printf("  > Borrando recurso...\n");
-        else if (strcmp(comando, "END") == 0) {
-            printf("  > Fin de ejecución.\n");
-            break;
-        } else
-            printf("  > Comando desconocido.\n");
-
-        // Retardo de 1 segundo entre cada instrucción
-        sleep(1);
-        q->pc++; // avanzar el program counter
+        linea[strcspn(linea, "\r\n")] = '\0';
+        log_info(logger, "Ejecutando instrucción: %s", linea);
+        query_ejecutar->pc = query_ejecutar->pc + 1;
+        usleep(1000000);
     }
 
-    printf("\n== Ejecución finalizada (PC=%d) ==\n", q->pc);
-
     fclose(archivo);
+    uint32_t op = 10;
+    send(conexion_master, &op, sizeof(uint32_t), 0);
+    log_info(logger, "Query %d finalizada correctamente", query_ejecutar->id);
 }
 
 void ejecutar_instrucciones();

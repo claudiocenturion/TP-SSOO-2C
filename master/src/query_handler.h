@@ -37,5 +37,6 @@ t_paquete* crear_paquete_pcb(const PCB* pcb, op_code codigo);
 
 void enviar_pcb(int fd_destino, const PCB* pcb, op_code codigo);
 PCB* recibir_pcb(int fd_origen, int* out_op_code);
+void enviar_query_al_worker(int worker_fd, PCB* query);
 
 #endif

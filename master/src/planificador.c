@@ -61,7 +61,9 @@ PCB* desalojar_worker(worker *worker_prueba){
     //
 }
 void interrumpir(worker* worker_prueba){
-    uint32_t desalojo = DESALOJAR;
-   // send(worker_prueba->cpu_fd,&(desalojo),,);
-
+    uint32_t desalojo = 9;
+    //uint32_t path_query = 1;
+    printf("SE ESTA DESALOJANDOOOOOOOOO");
+    send(worker_prueba->cpu_fd,&(desalojo), sizeof(int32_t), 0);
+    //send(worker_prueba->cpu_fd,&(path_query),sizeof(int32_t),0);
 }

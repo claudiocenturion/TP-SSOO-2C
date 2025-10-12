@@ -5,6 +5,10 @@ t_list* lista_workers;
 t_list* lista_querys;
 t_queue *cola_ready;
 
+
+pthread_mutex_t mutex_query = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_worker = PTHREAD_MUTEX_INITIALIZER;
+
 extern char* ALGORITMO_PLANIFICACION;	
 
 void inicializar_listas(void){
@@ -57,6 +61,8 @@ void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
     close(cliente_fd);
 }
 
+
+
 void* atender_cliente(void* args_ptr) {
     argumentos_hilo* args = (argumentos_hilo*) args_ptr;
     int *cliente_fd = malloc(sizeof(int));
@@ -107,20 +113,39 @@ void* atender_cliente(void* args_ptr) {
             if(worker_prueba!=NULL){
                 if(worker_prueba->libre==false){
                     log_warning(logger, "SE DESALOJA EL WORKER %d", worker_prueba->id);
-                  //  query = desalojar_worker(worker_prueba);
-                    //la funcion de desalojar worker nos devuelve un PCB query->pc = 
+                    interrumpir(worker_prueba);
+                    uint32_t confirm;
+                    if(recv(worker_prueba->cpu_fd, &confirm, sizeof(uint32_t), MSG_WAITALL) <= 0 || confirm != 10){
+                    log_error(logger, "No se recibió confirmación de desalojo del worker %d", worker_prueba->id);
+                    // Podrías manejar error o intentar reasignar
+                    break;
+                    }
+                    log_info(logger, "Worker %d desalojado correctamente", worker_prueba->id); 
+                    pthread_mutex_lock(&mutex_query);
+                    queue_pop(cola_ready);
+                    pthread_mutex_unlock(&mutex_query);
+                    log_warning(logger,"SALE de la cola de READY");
+                    worker_prueba->libre = false;
+                    worker_prueba->prioridad = prioridad;
+                    query->estado=EXEC;
+                    log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
+                    int cancelar_query = 1;// send para
+                    send(worker_prueba->cpu_fd, &cancelar_query, sizeof(int32_t), 0);
+                    enviar_query_al_worker(worker_prueba->cpu_fd, query);
+                    log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
                     
-                }
+                }else if(worker_prueba->libre==true){
                 queue_pop(cola_ready);
                 log_warning(logger,"SALE de la cola de READY");
                 worker_prueba->libre = false;
                 worker_prueba->prioridad = prioridad;
                 query->estado=EXEC;
                 log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
-                // Enviar PCB completo al worker manteniendo el mismo contenido que antes
-                enviar_pcb(worker_prueba->cpu_fd, query, QUERY);
+                enviar_query_al_worker(worker_prueba->cpu_fd, query);
                 log_warning(logger,"Se envió el PCB de la QUERY al worker");
-                log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
+                log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);   
+                }
+                
             }
             else{log_error(logger, "No hay WORKER DISPONIBLE, no se puede reenviar el path");
             log_warning(logger, "El worker NO DISPONIBLE es %p", worker_prueba);

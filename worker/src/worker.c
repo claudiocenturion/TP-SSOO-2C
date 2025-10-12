@@ -2,9 +2,19 @@
 #include <utils/cliente.h>
 #include "query_interpreter.h"
 #include "enviar_worker.h"
+#include <pthread.h>
+#include <semaphore.h>
 
 #define MAX_LINE 256
 uint8_t PC = 0;// PENSAR COMO HACER PARA RESETEAR ESTE PC CADA VEZ QUE SE DESALOJE Y TERMINA UNA QUERY
+
+bool detener_ejecucion = false;
+t_list* cola_pendiente;
+
+sem_t sem_pending;
+pthread_mutex_t mutex_control = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_pending = PTHREAD_MUTEX_INITIALIZER;
+
 
 static int realizar_handshake(int conexion, t_log* logger, int32_t codigo_handshake) {
     send(conexion, &codigo_handshake, sizeof(int32_t), 0);
@@ -36,37 +46,96 @@ static int handshake_storage(int conexion_storage, t_log* logger, uint16_t id_wo
     return 0;
 }
 
-void ciclo_worker(int conexion_master, t_log* logger) {
+
+void* hilo_escucha_master(void* arg) {
+    hilos_args* args = (hilos_args*) arg;
+    int conexion_master = args->conexion_master;
+    t_log* logger = args->logger;
+    
     while (1) {
-        int op_code;
-        PCB* pcb = recibir_pcb(conexion_master, &op_code);
-        if (pcb == NULL) {
-            log_error(logger, "Error al recibir PCB o conexión cerrada.");
+        uint32_t codigo;
+        int recv_bytes = recv(conexion_master, &codigo, sizeof(uint32_t), MSG_WAITALL);
+        if (recv_bytes <= 0) {
+            log_error(logger, "Desconectado del master o error en recv");
             break;
         }
-        // Mantener el comportamiento: loguear path e id de la query
-        log_info(logger, "Path recibido de QUERY: %s", pcb->path_query);
-        log_info(logger, "El id de QUERY es: %d", pcb->id);
+        
+        
+        switch (codigo) {
+            case DESALOJO: // DESALOJO
+                log_warning(logger, "Recibí señal de DESALOJO del master");
+                pthread_mutex_lock(&mutex_control);
+                detener_ejecucion = true;
+                pthread_mutex_unlock(&mutex_control);
+                break;
 
-        // Simular ejecución de la query
-        // Construir estructura query esperada por el intérprete a partir del PCB
-        query query_local;
-        query_local.id_query = pcb->id;
-        query_local.path_query = pcb->path_query;
-        query_local.pc = pcb->pc;
+            case QUERY: // NUEVA QUERY
+                int op_code;
+                PCB* pcb = recibir_pcb(conexion_master, &op_code);
+                log_info(logger, "Nueva QUERY %d recibida: %s", pcb->id, pcb->path_query);
+                pthread_mutex_lock(&mutex_pending);
+                list_add(cola_pendiente, pcb);
+                pthread_mutex_unlock(&mutex_pending);
+                sem_post(&sem_pending);
+                break;
 
-        leer_archivo_query(&query_local); // Simulación/ejecución usando la misma interfaz existente
-        usleep(7000000); // Simula ejecución (7 segundos)
+            default:
+                log_warning(logger, "Código desconocido recibido: %d", op_code);
+                break;
+        }
+    }
+    return NULL;
+}
+
+void* hilo_ejecutor(void* arg) {
+    hilos_args* args = (hilos_args*) arg;
+    int conexion_master = args->conexion_master;
+    t_log* logger = args->logger;
+
+    while (1) {
+        sem_wait(&sem_pending);
+
+        pthread_mutex_lock(&mutex_pending);
+        PCB* pcb = list_remove(cola_pendiente, 0);
+        pthread_mutex_unlock(&mutex_pending);
+
+        if (!pcb) continue;
+
+        pthread_mutex_lock(&mutex_control);
+        detener_ejecucion = false; 
+        pthread_mutex_unlock(&mutex_control);
+
+        log_info(logger, "Ejecutando query %d: %s", pcb->id, pcb->path_query);
+        leer_archivo_query(pcb, logger, conexion_master);
 
         // Avisar al master que terminó
-        uint32_t query_finish = 8; // Usá el mismo valor que espera el master
+        uint32_t query_finish = 8; // QUERY_FINISH
         send(conexion_master, &query_finish, sizeof(uint32_t), 0);
+        log_info(logger, "Query %d finalizada correctamente", pcb->id);
         
-        // Liberar memoria del PCB recibido (path_query ya usado por query_local)
-        free(query_local.path_query);
+        free(pcb->path_query);
         free(pcb);
     }
+    return NULL;
 }
+
+void ciclo_worker(int conexion_master, t_log* logger) {
+    cola_pendiente = list_create();
+    sem_init(&sem_pending, 0, 0);
+
+    hilos_args args = {conexion_master, logger};
+
+    pthread_t hilo_recv, hilo_exec;
+    pthread_create(&hilo_recv, NULL, hilo_escucha_master, &args);
+    pthread_create(&hilo_exec, NULL, hilo_ejecutor, &args);
+
+    pthread_join(hilo_recv, NULL);
+    pthread_join(hilo_exec, NULL);
+
+    sem_destroy(&sem_pending);
+    list_destroy_and_destroy_elements(cola_pendiente, free);
+}
+
 int main(int argc, char* argv[]) {
     t_config* config;
     char* PUERTO_MASTER;
