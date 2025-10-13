@@ -1,6 +1,14 @@
 #include "planificador.h"
 #include "comunicaciones.h"
 #include <stdbool.h>
+#include <unistd.h>
+#include <pthread.h>
+#include <commons/collections/list.h>
+#include <semaphore.h>
+extern char* TIEMPO_AGING;
+
+extern sem_t sem_replanificar;
+extern sem_t sem_aging;
 static bool estalibre(void* elem){
     worker* seleccionable = (worker*) elem;
     return seleccionable->libre;
@@ -66,4 +74,46 @@ void interrumpir(worker* worker_prueba){
     printf("SE ESTA DESALOJANDOOOOOOOOO");
     send(worker_prueba->cpu_fd,&(desalojo), sizeof(int32_t), 0);
     //send(worker_prueba->cpu_fd,&(path_query),sizeof(int32_t),0);
+}
+
+void* aplicar_aging(void* arg){
+    PCB* query = (PCB*) arg;
+    while(1){
+        sem_wait(&sem_aging);
+        if(query->estado == READY){
+            sleep(1);
+            //query->tiempo_esperando++;
+            query->prioridad--;
+            //printf("Tiempo de espera: %d\n", query->tiempo_esperando);
+            printf("Aumentando prioridad: %d\n", query->prioridad);
+            sem_post(&sem_replanificar);
+        }
+        else{break;}
+    }
+    return NULL;
+}
+
+void query_aging(PCB* query){
+    pthread_t hilo_aging;
+    pthread_create(&hilo_aging, NULL, aplicar_aging, (void*) query);
+    pthread_detach(hilo_aging);
+}
+
+void push(t_list* pila, void* elemento) {
+    list_add(pila, elemento); 
+}
+
+void* pop(t_list* pila) {
+    if (list_is_empty(pila)) {
+        return NULL; 
+    }
+    void* elemento = list_remove(pila, list_size(pila)-1);
+    return elemento;
+}
+
+void replanificar(t_list* lista_workers, t_log* logger){
+    sem_wait(&sem_replanificar);
+    list_sort(lista_workers, ordenado_por_prioridad_ascendente);
+    printf("Replanificando\n");
+    sem_post(&sem_aging);
 }

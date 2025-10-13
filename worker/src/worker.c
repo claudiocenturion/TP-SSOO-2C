@@ -2,8 +2,8 @@
 #include <utils/cliente.h>
 #include "query_interpreter.h"
 #include "enviar_worker.h"
-
-
+#include "pcb_io.h"
+    
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
@@ -33,6 +33,104 @@ typedef struct {
     t_log* logger;
 } hilos_args;
 
+void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage) {
+    FILE* archivo = fopen(query_ejecutar->path_query, "r");
+    if (!archivo) {
+        log_error(logger, "No se pudo abrir el archivo %s", query_ejecutar->path_query);
+        return;
+    }
+
+    char linea[256];
+    while (fgets(linea, sizeof(linea), archivo) != NULL) {
+        pthread_mutex_lock(&mutex_control);
+        bool stop = detener_ejecucion;
+        pthread_mutex_unlock(&mutex_control);
+
+        if (stop) {
+            log_warning(logger, "Desalojo detectado durante la ejecución de %d", query_ejecutar->id);
+            uint32_t op = 10;
+            send(conexion_master, &op, sizeof(uint32_t), 0);//avisarle al master q se desalojo
+            //enviar_pcb(conexion_master, query_ejecutar, op);
+            //uint32_t op_desalojado = 99;
+            //enviar_pcb(conexion_master, query_ejecutar, op_desalojado);
+            //guardar_pcb(query_ejecutar->id_query,query_ejecutar->path, query_ejecutar->pc);
+            //enviar pcb al master
+            
+            fclose(archivo);
+            return;
+        }
+
+        probando * token = malloc(sizeof(probando));
+        linea[strcspn(linea, "\r\n")] = '\0'; //\0CREATE MATERIAS:BASE\0
+        if (!token) return;
+        token->instruccion = strtok(linea, " ");
+        token->file_tag = strtok(NULL, " "); //strtok() recuerda internamente dónde se quedó la última vez que lo llamamos. Por lo tanto, se llama a NULL en los siguientes llamados. (si pusieramos strtok(linea, " ") vuelve a comenzar por el comienzo de la linea)     
+        token->direccion= strtok(NULL, " ");     
+        token->contenido= strtok(NULL, " ");      
+        
+        token->file = strtok(token->file_tag, ":");
+        token->tag = strtok(NULL, ":");
+
+        log_info(logger, "Ejecutando instrucción: %s", token->instruccion);
+        printf("Instrucción: %s\n", token->instruccion);
+        printf("File: %s\n", token->file);
+        printf("Tag: %s\n", token->tag);
+        printf("Dirección: %s\n",token->direccion);
+        printf("Contenido: %s\n\n",token->contenido);
+
+        ejecutar_instrucciones(token, conexion_storage);
+        
+        free(token);
+        query_ejecutar->pc = query_ejecutar->pc + 1;
+        log_info(logger, "PC: %d", query_ejecutar->pc);
+        usleep(1000000);
+    }
+
+    fclose(archivo);
+    uint32_t op = 10;
+    send(conexion_master, &op, sizeof(uint32_t), 0);
+    log_info(logger, "Query %d finalizada correctamente", query_ejecutar->id);
+}
+
+void ejecutar_instrucciones(probando* token, int conexion_storage){
+
+
+    if(strcmp(token->instruccion, "CREATE") == 0){
+        uint32_t op_create = 7;
+        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+
+        enviar_mensaje_storage_instruccion(7, token->file, conexion_storage);
+    }
+
+    if(strcmp(token->instruccion, "TRUNCATE") == 0){
+        uint32_t op_create = 8;
+        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+
+        enviar_mensaje_storage_instruccion(8, token->file, conexion_storage);
+    }
+
+    if(strcmp(token->instruccion, "WRITE") == 0){
+        uint32_t op_create = 9;
+        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+
+        enviar_mensaje_storage_instruccion(9, token->file, conexion_storage);
+    }   
+
+    if(strcmp(token->instruccion, "READ") == 0){
+        uint32_t op_create = 10;
+        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+
+        enviar_mensaje_storage_instruccion(10, token->file, conexion_storage);
+    }
+
+    if(strcmp(token->instruccion, "TAG") == 0){
+        uint32_t op_create = 11;
+        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+
+        enviar_mensaje_storage_instruccion(11, token->file, conexion_storage);
+    }
+
+}
 
 void* hilo_escucha_master(void* arg) {
     hilos_args* args = (hilos_args*) arg;
@@ -55,36 +153,16 @@ void* hilo_escucha_master(void* arg) {
                 pthread_mutex_unlock(&mutex_control);
                 break;
 
-            case QUERY_PATH2: // NUEVA QUERY
-            {
-                int size;
-                char* path = recibir_buffer(&size, conexion_master);
-                if (!path) {
-                    log_error(logger, "Error al recibir path de nueva query");
-                    break;
-                }
-
-                uint8_t id_query;
-                if (recv(conexion_master, &id_query, sizeof(uint8_t), MSG_WAITALL) <= 0) {
-                    log_error(logger, "Error al recibir id_query de nueva query");
-                    free(path);
-                    break;
-                }
-
-                // Crear estructura de query pendiente
-                query_pendiente* pq = malloc(sizeof(query_pendiente));
-                pq->path = path;
-                pq->id_query = id_query;
-
+            case QUERY_PATH2:
+                PCB* pcb = recibir_pcb(conexion_master);
                 
                 pthread_mutex_lock(&mutex_pending);
-                list_add(cola_pendiente, pq);
+                list_add(cola_pendiente, pcb);
                 pthread_mutex_unlock(&mutex_pending);
                 sem_post(&sem_pending);
-
-                log_info(logger, "Nueva QUERY %d recibida y en la cola: %s", id_query, path);
+                log_info(logger, "Nueva QUERY %d recibida y en la cola: %s", pcb->id, pcb->path_query);
                 break;
-            }
+           
 
             default:
                 log_warning(logger, "Código desconocido recibido: %d", codigo);
@@ -106,20 +184,20 @@ void* hilo_ejecutor(void* arg) {
         sem_wait(&sem_pending);
 
         pthread_mutex_lock(&mutex_pending);
-        query_pendiente* pq = list_remove(cola_pendiente, 0);
+        PCB* pcb = list_remove(cola_pendiente, 0);
         pthread_mutex_unlock(&mutex_pending);
 
-        if (!pq) continue;
+        if (!pcb) continue;
 
         pthread_mutex_lock(&mutex_control);
         detener_ejecucion = false; 
         pthread_mutex_unlock(&mutex_control);
 
-        log_info(logger, "Ejecutando query %d: %s", pq->id_query, pq->path);
-        leer_archivo_query(pq, logger, conexion_master, conexion_storage);
+        log_info(logger, "Ejecutando query %d: %s", pcb->id, pcb->path_query);
+        leer_archivo_query(pcb, logger, conexion_master, conexion_storage);
 
-        free(pq->path);
-        free(pq);
+        free(pcb->path_query);
+        free(pcb);
     }
     return NULL;
 }
@@ -174,99 +252,7 @@ void ciclo_worker(int conexion_master, int conexion_storage, t_log* logger) {
     send(conexion_master, &op, sizeof(uint32_t), 0);
     log_info(logger, "Query %d finalizada correctamente", id_query);
 }*/
-void leer_archivo_query(query_pendiente* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage) {
-    FILE* archivo = fopen(query_ejecutar->path, "r");
-    if (!archivo) {
-        log_error(logger, "No se pudo abrir el archivo %s", query_ejecutar->path);
-        return;
-    }
 
-    char linea[256];
-    while (fgets(linea, sizeof(linea), archivo) != NULL) {
-        pthread_mutex_lock(&mutex_control);
-        bool stop = detener_ejecucion;
-        pthread_mutex_unlock(&mutex_control);
-
-        if (stop) {
-            log_warning(logger, "Desalojo detectado durante la ejecución de %d", query_ejecutar->id_query);
-            uint32_t op = 10;
-            send(conexion_master, &op, sizeof(uint32_t), 0);
-            //guardar_pcb(query_ejecutar->id_query,query_ejecutar->path, query_ejecutar->pc);
-            //enviar pcb al master
-            fclose(archivo);
-            return;
-        }
-
-        probando * token = malloc(sizeof(probando));
-        linea[strcspn(linea, "\r\n")] = '\0'; //\0CREATE MATERIAS:BASE\0
-        if (!token) return;
-        token->instruccion = strtok(linea, " ");
-        token->file_tag = strtok(NULL, " "); //strtok() recuerda internamente dónde se quedó la última vez que lo llamamos. Por lo tanto, se llama a NULL en los siguientes llamados. (si pusieramos strtok(linea, " ") vuelve a comenzar por el comienzo de la linea)     
-        token->direccion= strtok(NULL, " ");     
-        token->contenido= strtok(NULL, " ");      
-        
-        token->file = strtok(token->file_tag, ":");
-        token->tag = strtok(NULL, ":");
-
-        log_info(logger, "Ejecutando instrucción: %s", token->instruccion);
-        printf("Instrucción: %s\n", token->instruccion);
-        printf("File: %s\n", token->file);
-        printf("Tag: %s\n", token->tag);
-        printf("Dirección: %s\n",token->direccion);
-        printf("Contenido: %s\n\n",token->contenido);
-
-        ejecutar_instrucciones(token, conexion_storage);
-        
-        free(token);
-        query_ejecutar->pc = query_ejecutar->pc + 1;
-        usleep(1000000);
-    }
-
-    fclose(archivo);
-    uint32_t op = 10;
-    send(conexion_master, &op, sizeof(uint32_t), 0);
-    log_info(logger, "Query %d finalizada correctamente", query_ejecutar->id_query);
-}
-
-void ejecutar_instrucciones(probando* token, int conexion_storage){
-
-
-    if(strcmp(token->instruccion, "CREATE") == 0){
-        uint32_t op_create = 7;
-        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-
-        enviar_mensaje_storage_instruccion(7, token->file, conexion_storage);
-    }
-
-    if(strcmp(token->instruccion, "TRUNCATE") == 0){
-        uint32_t op_create = 8;
-        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-
-        enviar_mensaje_storage_instruccion(8, token->file, conexion_storage);
-    }
-
-    if(strcmp(token->instruccion, "WRITE") == 0){
-        uint32_t op_create = 9;
-        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-
-        enviar_mensaje_storage_instruccion(9, token->file, conexion_storage);
-    }   
-
-    if(strcmp(token->instruccion, "READ") == 0){
-        uint32_t op_create = 10;
-        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-
-        enviar_mensaje_storage_instruccion(10, token->file, conexion_storage);
-    }
-
-    if(strcmp(token->instruccion, "TAG") == 0){
-        uint32_t op_create = 11;
-        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-
-        enviar_mensaje_storage_instruccion(11, token->file, conexion_storage);
-    }
-
-}
 
 int main(int argc, char* argv[]) {
     t_config* config;
@@ -279,6 +265,8 @@ int main(int argc, char* argv[]) {
     int RETARDO_MEMORIA;
     char* ALGORITMO_REEMPLAZO;
     char* PATH_SCRIPTS;
+
+    int CANT_MARCOS;
 
 
     int *conexion_master = malloc(sizeof(int));
@@ -329,8 +317,15 @@ int main(int argc, char* argv[]) {
     } else {
         log_error(logger, "Handshake ERROR");
     }
-    uint32_t block_size = recibir_tamanio_bloque(*conexion_storage);
-    log_info(logger, "Tamaño de bloque recibido de STORAGE: %d", block_size);
+    uint32_t BLOCK_SIZE = recibir_tamanio_bloque(*conexion_storage);
+
+
+    CANT_MARCOS = TAM_MEMORIA / BLOCK_SIZE;
+    void* memoria_interna = malloc(TAM_MEMORIA);
+
+    
+    
+    log_info(logger, "Tamaño de bloque recibido de STORAGE: %d", BLOCK_SIZE);
     enviar_identificador(*conexion_storage, id_worker);
     
     paquete(*conexion_master);

@@ -2,6 +2,7 @@
 #define _QUERY_INTERPRETER_
 #include <stdint.h>
 #include <commons/log.h>
+
 typedef struct {
     char* path;
     uint8_t pc;

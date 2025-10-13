@@ -1,16 +1,29 @@
 #include "comunicaciones.h"
 #include "planificador.h"
+#include "pcb_io.h"
+#include <semaphore.h>
 t_list* lista_workers;
 t_list* lista_querys;
 t_queue *cola_ready;
+t_list *cola_ready_aging;
 pthread_mutex_t mutex_query = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_worker = PTHREAD_MUTEX_INITIALIZER;
+
+sem_t sem_replanificar; 
+sem_t sem_aging;
+
 extern char* ALGORITMO_PLANIFICACION;	
+
+void inicializar_semaforos(void){
+    sem_init(&sem_replanificar, 0, 0);
+    sem_init(&sem_aging, 0, 1);
+}
 
 void inicializar_listas(void){
     lista_workers = list_create();
     lista_querys = list_create();
     cola_ready = queue_create();
+    cola_ready_aging = list_create();
 }
 
 int hacer_handshake(int socket_cliente, t_log* logger) {
@@ -103,8 +116,10 @@ void* atender_cliente(void* args_ptr) {
             PCB *query = crear_pcb(*cliente_fd, path, path_len, prioridad);
             pthread_mutex_lock(&mutex_query);
             list_add(lista_querys, query); //agregamos el path de la query a la cola 
-            queue_push(cola_ready,query);    
+            queue_push(cola_ready,query); 
+            //push(cola_ready_aging,query);   
             pthread_mutex_unlock(&mutex_query);
+            query_aging(query);
             log_warning(logger,"Entra a la cola de READY");
             log_estado_workers( lista_workers, logger);
             worker *worker_prueba = seleccionar_worker(lista_workers, prioridad, ALGORITMO_PLANIFICACION);
@@ -122,24 +137,18 @@ void* atender_cliente(void* args_ptr) {
                     break;
                     }
                     log_info(logger, "Worker %d desalojado correctamente", worker_prueba->id);
-                    //la funcion de desalojar worker nos devuelve un PCB query->pc = 
                     pthread_mutex_lock(&mutex_query);
                     queue_pop(cola_ready);
+                    //pop(cola_ready_aging);
                     pthread_mutex_unlock(&mutex_query);
                     log_warning(logger,"SALE de la cola de READY");
                     worker_prueba->libre = false;
                     worker_prueba->prioridad = prioridad;
                     query->estado=EXEC;
                     log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
-
-                    uint32_t cancelar_query = 1;
-                    send(worker_prueba->cpu_fd,&(cancelar_query), sizeof(uint32_t), 0);
                     
-                    send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);
-                    log_info(logger, "El path length que se envio es: %d", path_len);
-                    send(worker_prueba->cpu_fd, path, path_len, 0);
-                    log_info(logger, "El path que se envio es: %s", path);
-                    send(worker_prueba->cpu_fd, &(query->id), sizeof(uint8_t), 0);
+                    uint32_t cancelar_query = 1;
+                    enviar_pcb(worker_prueba->cpu_fd, query, cancelar_query);
                     log_warning(logger,"Se envio el ID de la QUERY al worker");
                     printf("EL PATH SE MANDO\n");
                     log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
@@ -147,16 +156,14 @@ void* atender_cliente(void* args_ptr) {
                 else{
                 pthread_mutex_lock(&mutex_query);
                 queue_pop(cola_ready);
+                //pop(cola_ready_aging);
                 pthread_mutex_unlock(&mutex_query);
                 log_warning(logger,"SALE de la cola de READY");
                 worker_prueba->libre = false;
                 worker_prueba->prioridad = prioridad;
                 query->estado=EXEC;
                 log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
-                send(worker_prueba->cpu_fd, &query_path, sizeof(uint32_t), 0);
-                send(worker_prueba->cpu_fd, &path_len, sizeof(uint32_t), 0);
-                send(worker_prueba->cpu_fd, path, path_len, 0);
-                send(worker_prueba->cpu_fd, &(query->id), sizeof(uint8_t), 0);
+                enviar_pcb(worker_prueba->cpu_fd, query, query_path);
                 log_warning(logger,"Se envio el ID de la QUERY al worker");
                 printf("EL PATH SE MANDO\n");
                 log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
@@ -204,6 +211,7 @@ void* atender_cliente(void* args_ptr) {
                 if (!queue_is_empty(cola_ready)) {
                     pthread_mutex_lock(&mutex_query);
                     PCB* query_next = (PCB*) queue_pop(cola_ready);
+                    //PCB* query_next_aging = (PCB*) pop(cola_ready_aging);
                     pthread_mutex_unlock(&mutex_query);
                     log_info(logger, "Asignando Query %d desde READY al Worker %d",
                             query_next->id, worker_terminado->id);    
@@ -214,10 +222,7 @@ void* atender_cliente(void* args_ptr) {
                     uint32_t path_len = query_next->path_length;
                     printf("EL PATH LENGTH ES: %d\n", path_len);
                     printf("EL PATH ES: %s\n", query_next->path_query);
-                    send(worker_terminado->cpu_fd, &query_path, sizeof(uint32_t), 0);
-                    send(worker_terminado->cpu_fd, &path_len, sizeof(uint32_t), 0);
-                    send(worker_terminado->cpu_fd, query_next->path_query, path_len, 0);
-                    send(worker_terminado->cpu_fd, &(query_next->id), sizeof(uint8_t), 0);
+                    enviar_pcb(worker_terminado->cpu_fd, query_next, query_path);
 
                     log_info(logger, "Se envia la Query <%d> al Worker <%d>",
                             query_next->id, worker_terminado->id);
@@ -225,7 +230,13 @@ void* atender_cliente(void* args_ptr) {
                     log_info(logger, "No hay queries en READY para asignar al Worker %d",
                             worker_terminado->id);
                 }
-
+        case QUERY_DESALOJADA:
+                PCB* query_desalojada = recibir_pcb(*cliente_fd);
+                pthread_mutex_lock(&mutex_query);
+                list_add(cola_ready_aging, query_desalojada);
+                pthread_mutex_unlock(&mutex_query);
+                sem_post(&sem_aging);
+                log_info(logger, "Query %d desalojada y agregada a la cola de READY", query_desalojada->id);
                 break;
         case -1:
             desconectar_modulo(handshake, *cliente_fd, logger);
@@ -242,6 +253,7 @@ void* atender_cliente(void* args_ptr) {
 
 int esperar_cliente(int socket_servidor, t_log* logger) {
     inicializar_listas();
+    inicializar_semaforos();
     while (1) {
         int cliente_fd = accept(socket_servidor, NULL, NULL);
         log_info(logger, "Se conectó un cliente!");

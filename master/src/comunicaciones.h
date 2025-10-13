@@ -11,7 +11,8 @@ typedef struct {
 
 typedef enum{
     DESALOJAR =7,
-    QUERY_FINISH =10 
+    QUERY_FINISH =10,
+    QUERY_DESALOJADA = 99
 }op_code_query;
 
 void registrar_modulo(int cliente_fd, int handshake, t_log* logger);
@@ -21,6 +22,10 @@ int hacer_handshake(int socket_cliente, t_log* logger);
 void inicializar_listas(void);
 void desconectar_modulo(int handshake, int cliente_fd, t_log* logger);
 void reenviar_path_query_id(int socker_worker, char* path, int id);
+
+
+void replanificar(t_list* lista_workers, t_log* logger);//funcion para replanificar la cola de ready
+
 
 
 #endif
