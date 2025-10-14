@@ -1,7 +1,8 @@
 #include "pcb_io.h"
 #include <stdlib.h>
 #include <string.h>
-
+#include <utils/cliente.h>
+#include <utils/servidor.h>
 t_buffer* crear_buffer_pcb(const PCB* pcb) {
     uint32_t path_length = pcb->path_length;
     int payload_size = sizeof(int32_t)

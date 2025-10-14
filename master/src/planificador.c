@@ -5,10 +5,20 @@
 #include <pthread.h>
 #include <commons/collections/list.h>
 #include <semaphore.h>
+#include <commons/log.h>
+#include "pcb_io.h"
+
 extern char* TIEMPO_AGING;
+
 
 extern sem_t sem_replanificar;
 extern sem_t sem_aging;
+
+extern t_list* cola_ready_aging;
+extern pthread_mutex_t mutex_query;
+extern pthread_mutex_t mutex_worker;
+extern t_list* lista_workers;
+extern char* ALGORITMO_PLANIFICACION;
 static bool estalibre(void* elem){
     worker* seleccionable = (worker*) elem;
     return seleccionable->libre;
@@ -111,9 +121,41 @@ void* pop(t_list* pila) {
     return elemento;
 }
 
-void replanificar(t_list* lista_workers, t_log* logger){
-    sem_wait(&sem_replanificar);
-    list_sort(lista_workers, ordenado_por_prioridad_ascendente);
-    printf("Replanificando\n");
-    sem_post(&sem_aging);
+// Función que corre en un hilo dedicado a replanificar queries desalojadas
+void* hilo_replanificador(void* args_ptr) {
+    t_log* logger = (t_log*) args_ptr;
+
+    while (1) {
+        sem_wait(&sem_replanificar);  // Espero que haya algo para replanificar
+        list_sort(cola_ready_aging, ordenado_por_prioridad_ascendente);
+        pthread_mutex_lock(&mutex_query);
+        if (!list_is_empty(cola_ready_aging)) {
+            PCB* query_a_replanificar = (PCB*)pop(cola_ready_aging); // saco la primera
+            pthread_mutex_unlock(&mutex_query);
+
+            log_info(logger, "Replanificando Query %d con prioridad %d", query_a_replanificar->id, query_a_replanificar->prioridad);
+
+            // Buscar worker libre
+            worker* w = seleccionar_worker(lista_workers, query_a_replanificar->prioridad, ALGORITMO_PLANIFICACION);
+            log_info(logger, "Worker seleccionado: %p", w);
+            if (w != NULL && w->libre) {
+                pthread_mutex_lock(&mutex_query);
+                query_a_replanificar->estado = EXEC;
+                w->libre = false;
+                pthread_mutex_unlock(&mutex_query);
+
+                log_info(logger, "Asignando Query %d al Worker %d", query_a_replanificar->id, w->id);
+                enviar_pcb(w->cpu_fd, query_a_replanificar, 1);
+            } else {
+                // Si no hay worker libre, vuelve a la cola de desalojadas
+                pthread_mutex_lock(&mutex_query);
+                list_add(cola_ready_aging, query_a_replanificar);
+                pthread_mutex_unlock(&mutex_query);
+            }
+        } else {
+            pthread_mutex_unlock(&mutex_query);
+        }
+       sem_post(&sem_aging); 
+    }
+    
 }

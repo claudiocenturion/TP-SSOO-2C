@@ -39,8 +39,12 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
         log_error(logger, "No se pudo abrir el archivo %s", query_ejecutar->path_query);
         return;
     }
-
+    log_info(logger, "El PC de la query es: %d", query_ejecutar->pc);
     char linea[256];
+    int linea_actual = 0;
+    while (linea_actual < query_ejecutar->pc && fgets(linea, sizeof(linea), archivo) != NULL) {
+        linea_actual++;
+    }
     while (fgets(linea, sizeof(linea), archivo) != NULL) {
         pthread_mutex_lock(&mutex_control);
         bool stop = detener_ejecucion;
@@ -48,8 +52,7 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
 
         if (stop) {
             log_warning(logger, "Desalojo detectado durante la ejecución de %d", query_ejecutar->id);
-            uint32_t op = 10;
-            send(conexion_master, &op, sizeof(uint32_t), 0);//avisarle al master q se desalojo
+            
             //enviar_pcb(conexion_master, query_ejecutar, op);
             //uint32_t op_desalojado = 99;
             //enviar_pcb(conexion_master, query_ejecutar, op_desalojado);
@@ -90,6 +93,8 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
     uint32_t op = 10;
     send(conexion_master, &op, sizeof(uint32_t), 0);
     log_info(logger, "Query %d finalizada correctamente", query_ejecutar->id);
+    //free(query_ejecutar->path_query);
+    free(query_ejecutar);
 }
 
 void ejecutar_instrucciones(probando* token, int conexion_storage){
@@ -151,6 +156,12 @@ void* hilo_escucha_master(void* arg) {
                 pthread_mutex_lock(&mutex_control);
                 detener_ejecucion = true;
                 pthread_mutex_unlock(&mutex_control);
+
+                pthread_mutex_lock(&mutex_pending);
+                PCB* pcb_desalojada = (PCB*)list_remove(cola_pendiente, 0);
+                enviar_pcb(conexion_master, pcb_desalojada, 99);
+                pthread_mutex_unlock(&mutex_pending);
+                
                 break;
 
             case QUERY_PATH2:
@@ -184,7 +195,7 @@ void* hilo_ejecutor(void* arg) {
         sem_wait(&sem_pending);
 
         pthread_mutex_lock(&mutex_pending);
-        PCB* pcb = list_remove(cola_pendiente, 0);
+        PCB* pcb = (PCB*)list_get(cola_pendiente, 0);
         pthread_mutex_unlock(&mutex_pending);
 
         if (!pcb) continue;
@@ -196,8 +207,8 @@ void* hilo_ejecutor(void* arg) {
         log_info(logger, "Ejecutando query %d: %s", pcb->id, pcb->path_query);
         leer_archivo_query(pcb, logger, conexion_master, conexion_storage);
 
-        free(pcb->path_query);
-        free(pcb);
+        //free(pcb->path_query);
+        //free(pcb);
     }
     return NULL;
 }

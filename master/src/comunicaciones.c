@@ -89,7 +89,7 @@ void* atender_cliente(void* args_ptr) {
     t_list* lista;
     while (1) {
         int cod_op = recibir_operacion(*cliente_fd);
-        
+        log_info(logger, "El cod_op es: %d", cod_op);
         switch (cod_op) {
         case MENSAJE:
             recibir_mensaje(*cliente_fd, logger);
@@ -112,8 +112,9 @@ void* atender_cliente(void* args_ptr) {
             char* path = strdup(path_original);
             uint8_t prioridad = *(uint8_t*) list_get(lista, 2);
             
-            log_info(logger, "Registrado QUERY (fd=%d): path=%s prioridad=%d", *cliente_fd, path, prioridad);
+            log_info(logger, "Registrado QUERY(fd=%d): path=%s prioridad=%d", *cliente_fd, path, prioridad);
             PCB *query = crear_pcb(*cliente_fd, path, path_len, prioridad);
+            log_info(logger,"LA QUERY TIENE ID:%d",query->id);
             pthread_mutex_lock(&mutex_query);
             list_add(lista_querys, query); //agregamos el path de la query a la cola 
             queue_push(cola_ready,query); 
@@ -126,16 +127,12 @@ void* atender_cliente(void* args_ptr) {
             
             if(worker_prueba!=NULL){
                 if(worker_prueba->libre==false){
-                    log_warning(logger, "SE DESALOJA EL WORKER %d", worker_prueba->id);
+                
+                    log_info(logger, "Se desaloja la Query %d con prioridad %d del Worker %p", query->id, prioridad, worker_prueba);
                     //query = desalojar_worker(worker_prueba);
                     interrumpir(worker_prueba);//MANDO EL 9
 
-                    uint32_t confirm;
-                    if(recv(worker_prueba->cpu_fd, &confirm, sizeof(uint32_t), MSG_WAITALL) <= 0 || confirm != 10){
-                    log_error(logger, "No se recibió confirmación de desalojo del worker %d", worker_prueba->id);
-                    // Podrías manejar error o intentar reasignar
-                    break;
-                    }
+                    
                     log_info(logger, "Worker %d desalojado correctamente", worker_prueba->id);
                     pthread_mutex_lock(&mutex_query);
                     queue_pop(cola_ready);
@@ -230,13 +227,19 @@ void* atender_cliente(void* args_ptr) {
                     log_info(logger, "No hay queries en READY para asignar al Worker %d",
                             worker_terminado->id);
                 }
+                sem_post(&sem_replanificar);
+                break;
         case QUERY_DESALOJADA:
                 PCB* query_desalojada = recibir_pcb(*cliente_fd);
+                log_info(logger, "Query %d desalojada con PC=%d", query_desalojada->id, query_desalojada->pc);
                 pthread_mutex_lock(&mutex_query);
                 list_add(cola_ready_aging, query_desalojada);
                 pthread_mutex_unlock(&mutex_query);
                 sem_post(&sem_aging);
+                sem_post(&sem_replanificar);
                 log_info(logger, "Query %d desalojada y agregada a la cola de READY", query_desalojada->id);
+
+                
                 break;
         case -1:
             desconectar_modulo(handshake, *cliente_fd, logger);
@@ -254,6 +257,9 @@ void* atender_cliente(void* args_ptr) {
 int esperar_cliente(int socket_servidor, t_log* logger) {
     inicializar_listas();
     inicializar_semaforos();
+    pthread_t thread_replanificador;
+    pthread_create(&thread_replanificador, NULL, hilo_replanificador, (void*) logger);
+    pthread_detach(thread_replanificador);
     while (1) {
         int cliente_fd = accept(socket_servidor, NULL, NULL);
         log_info(logger, "Se conectó un cliente!");

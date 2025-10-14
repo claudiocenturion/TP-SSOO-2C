@@ -13,4 +13,5 @@ void* aplicar_aging(void* arg);
 void replanificar(t_list* lista_workers, t_log* logger);
 void push(t_list* pila, void* elemento);
 void* pop(t_list* pila);
+void* hilo_replanificador(void* args_ptr);
 #endif
