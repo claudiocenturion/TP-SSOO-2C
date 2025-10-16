@@ -44,8 +44,6 @@ typedef struct{
 }probando;
 
 
-//void leer_archivo_queryleer_archivo_query(char* path,t_log* logger, int conexion_master, int id_query);
-void leer_archivo_queryleer_archivo_query(query_pendiente* query,t_log* logger, int conexion_master);
 void ejecutar_instrucciones(probando* token, int conexion_storage);
 
 #endif

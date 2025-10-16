@@ -24,6 +24,12 @@ static bool estalibre(void* elem){
     return seleccionable->libre;
 }
 
+static bool ordenar_queries_por_prioridad_descendente(void *query1, void* query2) {
+    PCB* q1 = (PCB*) query1;
+    PCB* q2 = (PCB*) query2;
+    return q1->prioridad > q2->prioridad; 
+}
+
 static bool ordenado_por_prioridad_ascendente(void *worker1, void* worker2) {
     worker* w1 = (worker*) worker1;
     worker* w2 = (worker*) worker2;
@@ -73,11 +79,7 @@ void log_estado_workers(t_list* lista_workers, t_log* logger) {
                  w->id, w->libre ? 1 : 0, (unsigned)w->prioridad, w->cpu_fd);
     }
 }
-/*PCB* desalojar_worker(worker *worker_prueba){
-    //interrumpir al worker_prueba
-    //guardar el contexto de worker_prueba, es decir de la query que estaba ejecutando. Y actualizarlo en el master
-    //
-}*/
+
 void interrumpir(worker* worker_prueba){
     uint32_t desalojo = 9;
     //uint32_t path_query = 1;
@@ -127,7 +129,7 @@ void* hilo_replanificador(void* args_ptr) {
 
     while (1) {
         sem_wait(&sem_replanificar);  // Espero que haya algo para replanificar
-        list_sort(cola_ready_aging, ordenado_por_prioridad_ascendente);
+        list_sort(cola_ready_aging, ordenar_queries_por_prioridad_descendente);
         pthread_mutex_lock(&mutex_query);
         if (!list_is_empty(cola_ready_aging)) {
             PCB* query_a_replanificar = (PCB*)pop(cola_ready_aging); // saco la primera

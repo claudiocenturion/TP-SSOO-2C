@@ -8,6 +8,7 @@ t_queue *cola_ready;
 t_list *cola_ready_aging;
 pthread_mutex_t mutex_query = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_worker = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_query_id = PTHREAD_MUTEX_INITIALIZER;
 
 sem_t sem_replanificar; 
 sem_t sem_aging;
@@ -151,19 +152,19 @@ void* atender_cliente(void* args_ptr) {
                     log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
                 }
                 else{
-                pthread_mutex_lock(&mutex_query);
-                queue_pop(cola_ready);
-                //pop(cola_ready_aging);
-                pthread_mutex_unlock(&mutex_query);
-                log_warning(logger,"SALE de la cola de READY");
-                worker_prueba->libre = false;
-                worker_prueba->prioridad = prioridad;
-                query->estado=EXEC;
-                log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
-                enviar_pcb(worker_prueba->cpu_fd, query, query_path);
-                log_warning(logger,"Se envio el ID de la QUERY al worker");
-                printf("EL PATH SE MANDO\n");
-                log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
+                    pthread_mutex_lock(&mutex_query);
+                    queue_pop(cola_ready);
+                    //pop(cola_ready_aging);
+                    pthread_mutex_unlock(&mutex_query);
+                    log_warning(logger,"SALE de la cola de READY");
+                    worker_prueba->libre = false;
+                    worker_prueba->prioridad = prioridad;
+                    query->estado=EXEC;
+                    log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",worker_prueba->id,worker_prueba->cpu_fd);
+                    enviar_pcb(worker_prueba->cpu_fd, query, query_path);
+                    log_warning(logger,"Se envio el ID de la QUERY al worker");
+                    printf("EL PATH SE MANDO\n");
+                    log_info(logger, "Se envía la Query <%d> al Worker <%d>", query->id, worker_prueba->id);
                 }
                 
             }
