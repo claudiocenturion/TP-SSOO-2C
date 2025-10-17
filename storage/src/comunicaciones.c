@@ -3,7 +3,7 @@
 t_list* lista_workers;
 
 extern uint32_t BLOCK_SIZE;
-
+extern uint32_t FS_SIZE;
 void inicializar_listas(void){
     lista_workers = list_create();
 }

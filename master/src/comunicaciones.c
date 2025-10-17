@@ -2,10 +2,12 @@
 #include "planificador.h"
 #include "pcb_io.h"
 #include <semaphore.h>
+
 t_list* lista_workers;
 t_list* lista_querys;
 t_queue *cola_ready;
 t_list *cola_ready_aging;
+
 pthread_mutex_t mutex_query = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_worker = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_query_id = PTHREAD_MUTEX_INITIALIZER;

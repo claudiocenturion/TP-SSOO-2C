@@ -3,7 +3,7 @@
 #include "query_interpreter.h"
 #include "enviar_worker.h"
 #include "pcb_io.h"
-    
+#include "memoria.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include "commons/log.h"
 #include "commons/collections/list.h"
+#include "commons/bitarray.h"
 
 #define COLOR_RESET   "\033[0m"
 #define COLOR_ROJO    "\033[1;31m"
@@ -36,6 +37,7 @@ typedef struct {
     t_log* logger;
 } hilos_args;
 
+t_bitarray* bitarray_memoria;
 
 void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage);
 void ejecutar_instrucciones(probando* token, int conexion_storage);
@@ -185,6 +187,9 @@ void* hilo_escucha_master(void* arg) {
                     log_error(logger, "recibir_pcb devolvió NULL");
                     break;
                 }
+                if(pcb->tabla_de_paginas == NULL){
+                    pcb->tabla_de_paginas = list_create();
+                }
                 pthread_mutex_lock(&mutex_pending);
                 list_add(cola_pendiente, pcb);
                 pthread_mutex_unlock(&mutex_pending);
@@ -275,7 +280,7 @@ int main(int argc, char* argv[]) {
     LOG_LEVEL = config_get_string_value(config, "LOG_LEVEL");
     IP_STORAGE = config_get_string_value(config, "IP_STORAGE");
     PUERTO_STORAGE = config_get_string_value(config, "PUERTO_STORAGE");
-
+    TAM_MEMORIA = config_get_int_value(config, "TAM_MEMORIA");
     int levelWorker = level_del_log(LOG_LEVEL);
 
     t_log* logger =  iniciar_logger("worker.log","WORKER_LOGGER", levelWorker);
@@ -299,14 +304,19 @@ int main(int argc, char* argv[]) {
     else log_error(logger, "Handshake ERROR");
 
     uint32_t BLOCK_SIZE = recibir_tamanio_bloque(*conexion_storage);
-
-   
    
 
     CANT_MARCOS = TAM_MEMORIA / BLOCK_SIZE;
-    void* memoria_interna = malloc(TAM_MEMORIA);
 
-    log_info(logger, "Tamaño de bloque recibido de STORAGE: %d", BLOCK_SIZE);
+    t_memoria* memoria = inicializar_memoria(TAM_MEMORIA, BLOCK_SIZE, logger);
+
+    int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
+    if(marco_libre == -1){
+        log_error(logger, "No hay marcos libres");
+        return -1;
+    }
+    log_info(logger, "Marco libre: %d", marco_libre);
+
     enviar_identificador(*conexion_storage, id_worker);
     
     paquete(*conexion_master);

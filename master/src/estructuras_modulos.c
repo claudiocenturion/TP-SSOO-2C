@@ -13,6 +13,7 @@ PCB* crear_pcb(int fd_query, char* path, uint32_t path_length, uint8_t prioridad
     pcb_nuevo->estado = READY;
     pcb_nuevo->pc = 0;
     pcb_nuevo->id= ID_QUERY++;
+    pcb_nuevo->tabla_de_paginas = NULL;
     return pcb_nuevo;
 }
 

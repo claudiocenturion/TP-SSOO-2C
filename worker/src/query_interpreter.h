@@ -3,11 +3,13 @@
 #include <stdint.h>
 #include <commons/log.h>
 
+
 typedef struct {
     char* path;
     uint8_t pc;
     uint8_t id_query;
 } query_pendiente;
+
 typedef enum{
     CREATE,
     TRUNCATE,
@@ -43,6 +45,14 @@ typedef struct{
     char* contenido;
 }probando;
 
+void ejecutar_create(probando* token, int conexion_storage);
+void ejecutar_truncate(probando* token, int conexion_storage);
+void ejecutar_write(probando* token, int conexion_storage);
+void ejecutar_read(probando* token, int conexion_storage);
+void ejecutar_tag(probando* token, int conexion_storage);
+void ejecutar_commit(probando* token, int conexion_storage);
+void ejecutar_flush(probando* token, int conexion_storage);
+void ejecutar_delete(probando* token, int conexion_storage);
 
 void ejecutar_instrucciones(probando* token, int conexion_storage);
 

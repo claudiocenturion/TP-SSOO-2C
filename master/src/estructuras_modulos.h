@@ -27,6 +27,7 @@ typedef struct {
     uint8_t id;
     int prioridad;
     uint8_t pc;
+    t_list* tabla_de_paginas;
 }PCB;
 
 typedef struct{

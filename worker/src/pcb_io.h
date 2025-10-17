@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <utils/cliente.h>
 #include <utils/servidor.h>
+#include "memoria.h"
 
 typedef enum {
     READY,
@@ -20,6 +21,7 @@ typedef struct {
     uint8_t id;
     int prioridad;
     uint8_t pc;
+    t_list* tabla_de_paginas;
 }PCB;
 
 t_buffer* crear_buffer_pcb(const PCB* pcb);
