@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <commons/log.h>
+#include <math.h>
 
 
 typedef struct {

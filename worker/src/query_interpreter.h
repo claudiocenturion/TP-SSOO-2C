@@ -43,6 +43,8 @@ typedef struct{
     char* tag;   
     char* direccion;
     char* contenido;
+    uint32_t tamanio;
+    char* file_tag_destino;
 }probando;
 
 void ejecutar_create(probando* token, int conexion_storage);
@@ -55,5 +57,7 @@ void ejecutar_flush(probando* token, int conexion_storage);
 void ejecutar_delete(probando* token, int conexion_storage);
 
 void ejecutar_instrucciones(probando* token, int conexion_storage);
+
+
 
 #endif

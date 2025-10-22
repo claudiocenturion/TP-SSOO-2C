@@ -50,58 +50,86 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
     FILE* archivo = fopen(query_ejecutar->path_query, "r");
     if (!archivo) {
         log_error(logger, "No se pudo abrir el archivo %s", query_ejecutar->path_query);
-        
         return;
     }
+
     log_info(logger, "El PC de la query es: %d", query_ejecutar->pc);
 
     char linea[512];
     int linea_actual = 0;
 
-    // restaurar el PC de la query
+    // Restaurar el PC
     while (linea_actual < query_ejecutar->pc && fgets(linea, sizeof(linea), archivo) != NULL) {
         linea_actual++;
     }
 
     while (fgets(linea, sizeof(linea), archivo) != NULL) {
-        // se chequea el desalojo
+
         pthread_mutex_lock(&mutex_control);
         bool stop = detener_ejecucion;
         pthread_mutex_unlock(&mutex_control);
 
         if (stop) {
             log_warning(logger, "Desalojo detectado durante la ejecución de %d", query_ejecutar->id);
-
-            
             enviar_pcb(conexion_master, query_ejecutar, 99);
-
-            
             fclose(archivo);
             free(query_ejecutar->path_query);
             free(query_ejecutar);
 
-            
             pthread_mutex_lock(&mutex_control);
             detener_ejecucion = false;
             pthread_mutex_unlock(&mutex_control);
-
             return;
         }
 
-        
         linea[strcspn(linea, "\r\n")] = '\0';
-        probando * token = malloc(sizeof(probando));
+
+        probando* token = calloc(1, sizeof(probando));
         if (!token) {
             log_error(logger, "No se pudo reservar memoria para token");
             break;
         }
 
         token->instruccion = strtok(linea, " ");
-        token->file_tag = strtok(NULL, " ");
-        token->direccion = strtok(NULL, " ");
-        token->contenido = strtok(NULL, " ");
+        if (!token->instruccion) {
+            free(token);
+            continue;
+        }
 
-        
+        // según la instrucción, parseamos los parámetros correctos
+        if (strcmp(token->instruccion, "CREATE") == 0) {
+            token->file_tag = strtok(NULL, " ");
+        } 
+        else if (strcmp(token->instruccion, "TRUNCATE") == 0) {
+            token->file_tag = strtok(NULL, " ");
+            char* tamanio_str = strtok(NULL, " ");
+            token->tamanio = tamanio_str ? atoi(tamanio_str) : 0;
+        } 
+        else if (strcmp(token->instruccion, "WRITE") == 0) {
+            token->file_tag = strtok(NULL, " ");
+            token->direccion = strtok(NULL, " ");
+            token->contenido = strtok(NULL, " ");
+        } 
+        else if (strcmp(token->instruccion, "READ") == 0) {
+            token->file_tag = strtok(NULL, " ");
+            token->direccion = strtok(NULL, " ");
+            char* tamanio_str = strtok(NULL, " ");
+            token->tamanio = tamanio_str ? atoi(tamanio_str) : 0;
+        } 
+        else if (strcmp(token->instruccion, "TAG") == 0) {
+            token->file_tag = strtok(NULL, " ");
+            token->file_tag_destino = strtok(NULL, " ");
+        } 
+        else if (strcmp(token->instruccion, "COMMIT") == 0 ||
+                 strcmp(token->instruccion, "FLUSH") == 0 ||
+                 strcmp(token->instruccion, "DELETE") == 0) {
+            token->file_tag = strtok(NULL, " ");
+        } 
+        else if (strcmp(token->instruccion, "END") == 0) {
+            // no tiene parámetros
+        }
+
+        // dividir file:tag
         token->file = NULL;
         token->tag = NULL;
         if (token->file_tag) {
@@ -109,26 +137,32 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
             token->tag = strtok(NULL, ":");
         }
 
+        printf("---- TOKEN PARSEADO ----\n");
+        printf("instruccion: %s\n", token->instruccion);
+        printf("file: %s\n", token->file);
+        printf("tag: %s\n", token->tag);
+        printf("direccion: %s\n", token->direccion);
+        printf("contenido: %s\n", token->contenido);
+        printf("tamanio: %u\n", token->tamanio);
+        printf("file_tag_destino: %s\n", token->file_tag_destino);
+
         log_info(logger, "Ejecutando instrucción: %s", token->instruccion);
 
         ejecutar_instrucciones(token, conexion_storage);
 
         free(token);
 
-        // actualizar PC y loguear
-        query_ejecutar->pc = query_ejecutar->pc + 1;
+        query_ejecutar->pc++;
         log_info(logger, COLOR_AMARILLO "PC: %d" COLOR_RESET, query_ejecutar->pc);
 
         usleep(1000000);
     }
 
-    
     fclose(archivo);
     uint32_t op = 10;
     send(conexion_master, &op, sizeof(uint32_t), 0);
     log_info(logger, COLOR_VERDE "Query %d finalizada correctamente" COLOR_RESET, query_ejecutar->id);
 
-   
     free(query_ejecutar->path_query);
     free(query_ejecutar);
 }
