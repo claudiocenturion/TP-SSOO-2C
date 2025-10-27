@@ -2,7 +2,8 @@
 #define _QUERY_INTERPRETER_
 #include <stdint.h>
 #include <commons/log.h>
-
+#include <utils/cliente.h>
+#include <utils/servidor.h>
 
 typedef struct {
     char* path;
@@ -58,6 +59,9 @@ void ejecutar_delete(probando* token, int conexion_storage);
 
 void ejecutar_instrucciones(probando* token, int conexion_storage);
 
+t_buffer* crear_buffer_instruccion(const probando* inst);
+t_paquete* crear_paquete_instruccion(const probando* inst, op_code codigo);
+void enviar_instruccion(int fd_destino, const probando* inst, op_code codigo);
 
 
 #endif

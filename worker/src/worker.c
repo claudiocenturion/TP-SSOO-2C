@@ -169,27 +169,28 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
 
 void ejecutar_instrucciones(probando* token, int conexion_storage){
     if (!token || !token->instruccion) return;
-
+printf("Ejecutando instrucción: %s\n", token->instruccion);
     if(strcmp(token->instruccion, "CREATE") == 0){
         uint32_t op_create = 7;
-        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-        enviar_mensaje_storage_instruccion(7, token->file, conexion_storage);
+        //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+        enviar_instruccion(conexion_storage, token, 7);
+        printf("Instrucción enviada: %s\n", token->instruccion);
     } else if(strcmp(token->instruccion, "TRUNCATE") == 0){
         uint32_t op_create = 8;
-        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-        enviar_mensaje_storage_instruccion(8, token->file, conexion_storage);
+        //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+        enviar_instruccion(conexion_storage, token, 8);
     } else if(strcmp(token->instruccion, "WRITE") == 0){
         uint32_t op_create = 9;
-        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-        enviar_mensaje_storage_instruccion(9, token->file, conexion_storage);
+        //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+        enviar_instruccion(conexion_storage, token, 9);
     } else if(strcmp(token->instruccion, "READ") == 0){
         uint32_t op_create = 10;
-        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-        enviar_mensaje_storage_instruccion(10, token->file, conexion_storage);
+        //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+        enviar_instruccion(conexion_storage, token, 10);
     } else if(strcmp(token->instruccion, "TAG") == 0){
         uint32_t op_create = 11;
-        send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-        enviar_mensaje_storage_instruccion(11, token->file, conexion_storage);
+        //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+        enviar_instruccion(conexion_storage, token, 11);
     }
 }
 

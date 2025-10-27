@@ -81,7 +81,6 @@ void* atender_cliente(void* args_ptr) {
     t_log* logger = args->unLogger;
     free(args);
 
-    // HACER HANDSHAKE ANTES DEL WHILE
     int handshake = hacer_handshake(*cliente_fd, logger);
     if (handshake == -1) {
         log_error(logger, "Handshake falló");
@@ -89,6 +88,7 @@ void* atender_cliente(void* args_ptr) {
         free(cliente_fd);
         return NULL;
     }
+    
     t_list* lista;
     while (1) {
         int cod_op = recibir_operacion(*cliente_fd);

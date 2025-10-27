@@ -58,7 +58,7 @@ void* atender_cliente(void* args_ptr) {
         free(cliente_fd);
         return NULL;
     }
-
+    probando* inst = NULL;
     t_list* lista;
     while (1) {
         int cod_op = recibir_operacion(*cliente_fd);
@@ -85,26 +85,81 @@ void* atender_cliente(void* args_ptr) {
             break;
         
         case CREATE:
-            recibir_mensaje_worker(*cliente_fd, logger);
+            inst =recibir_instruccion(*cliente_fd);
+            if (inst == NULL) {
+                log_error(logger, "Error al recibir instrucción del Worker");
+            }
+            log_info(logger, "Instrucción recibida:");
+            log_info(logger, " - instruccion: %s", inst->instruccion);
+            log_info(logger, " - file_tag: %s", inst->file_tag);
+            log_info(logger, " - file: %s", inst->file);
+            log_info(logger, " - tag: %s", inst->tag);
+            log_info(logger, " - direccion: %s", inst->direccion);
+            log_info(logger, " - contenido: %s", inst->contenido);
+            log_info(logger, " - tamanio: %u", inst->tamanio);
+            log_info(logger, " - file_tag_destino: %s", inst->file_tag_destino);
+            free(inst);
         break;
         
         case TRUNCATE:
-            recibir_mensaje_worker(*cliente_fd, logger);
+            inst = recibir_instruccion(*cliente_fd);
+            if (inst == NULL) {
+                log_error(logger, "Error al recibir instrucción del Worker");
+            }
+            log_info(logger, "Instrucción recibida:");
+            log_info(logger, " - instruccion: %s", inst->instruccion);
+            log_info(logger, " - file_tag: %s", inst->file_tag);
+            log_info(logger, " - file: %s", inst->file);
         break;
 
         case WRITE:
-            recibir_mensaje_worker(*cliente_fd, logger);
+            inst = recibir_instruccion(*cliente_fd);
+            if (inst == NULL) {
+                log_error(logger, "Error al recibir instrucción del Worker");
+            }
+            log_info(logger, "Instrucción recibida:");
+            log_info(logger, " - instruccion: %s", inst->instruccion);
+            log_info(logger, " - file_tag: %s", inst->file_tag);
+            log_info(logger, " - file: %s", inst->file);
         break;
 
         case READ:
-            recibir_mensaje_worker(*cliente_fd, logger);
+            inst = recibir_instruccion(*cliente_fd);
+            if (inst == NULL) {
+                log_error(logger, "Error al recibir instrucción del Worker");
+            }
+            log_info(logger, "Instrucción recibida:");
+            log_info(logger, " - instruccion: %s", inst->instruccion);
+            log_info(logger, " - file_tag: %s", inst->file_tag);
+            log_info(logger, " - file: %s", inst->file);
         break;
         
         case TAG:
-            recibir_mensaje_worker(*cliente_fd, logger);
+            inst = recibir_instruccion(*cliente_fd);
+            if (inst == NULL) {
+                log_error(logger, "Error al recibir instrucción del Worker");
+            }
+            log_info(logger, "Instrucción recibida:");
+            log_info(logger, " - instruccion: %s", inst->instruccion);
+            log_info(logger, " - file_tag: %s", inst->file_tag);
+            log_info(logger, " - file: %s", inst->file);
         break;
-        
-
+        case COMMIT:
+            inst = recibir_instruccion(*cliente_fd);
+            if (inst == NULL) {
+                log_error(logger, "Error al recibir instrucción del Worker");
+            }
+            log_info(logger, "Instrucción recibida:");
+            log_info(logger, " - instruccion: %s", inst->instruccion);
+            log_info(logger, " - file_tag: %s", inst->file_tag);
+            log_info(logger, " - file: %s", inst->file);
+        break;
+        case FLUSH:
+            inst = recibir_instruccion(*cliente_fd);
+            if (inst == NULL) {
+                log_error(logger, "Error al recibir instrucción del Worker");
+            }
+            log_info(logger, "Instrucción recibida:");
         case -1:
             desconectar_modulo(handshake, *cliente_fd, logger);
             free(cliente_fd);

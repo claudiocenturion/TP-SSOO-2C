@@ -5,11 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// =========================
-// HELPERS DE SERIALIZACIÓN
-// =========================
 
-// Crear buffer para tamaño de bloque
 t_buffer* crear_buffer_tamanio_bloque(uint32_t block_size) {
     t_buffer* buffer = malloc(sizeof(t_buffer));
     buffer->size = sizeof(uint32_t);
@@ -18,7 +14,6 @@ t_buffer* crear_buffer_tamanio_bloque(uint32_t block_size) {
     return buffer;
 }
 
-// Crear paquete para tamaño de bloque
 t_paquete* crear_paquete_tamanio_bloque(uint32_t block_size) {
     t_paquete* paquete = crear_paquete(PAQUETE); // o un op_code específico si lo definen
     if (paquete->buffer) {
@@ -29,9 +24,7 @@ t_paquete* crear_paquete_tamanio_bloque(uint32_t block_size) {
     return paquete;
 }
 
-// =========================
-// FUNCIÓN PRINCIPAL
-// =========================
+
 
 void enviar_tamanio_bloque(int conexion, uint32_t block_size) {
     // Crear paquete serializado
@@ -44,18 +37,16 @@ void enviar_tamanio_bloque(int conexion, uint32_t block_size) {
     eliminar_paquete(paquete);
 }
 
-// =========================
-// RECEPCIÓN Y DESERIALIZACIÓN
-// =========================
+
 
 void deserializar_tamanio_bloque_buffer(t_buffer* buffer, uint32_t* block_size) {
     memcpy(block_size, buffer->stream, sizeof(uint32_t));
 }
 
 uint32_t recibir_tamanio_bloque(int conexion) {
-    // Leer código de operación y buffer usando utils
+
     int cod_op = recibir_operacion(conexion);
-    if (cod_op == -1) return 0; // Error de conexión
+    if (cod_op == -1) return 0; 
     
     int size;
     void* payload = recibir_buffer(&size, conexion);
@@ -67,4 +58,95 @@ uint32_t recibir_tamanio_bloque(int conexion) {
     
     free(payload);
     return block_size;
+}
+
+probando* deserializar_instruccion_de_buffer(t_buffer* buffer) {
+    probando* inst = malloc(sizeof(probando));
+    int desplazamiento = 0;
+    uint32_t len_aux = 0;
+
+    memcpy(&len_aux, buffer->stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+    inst->instruccion = malloc(len_aux);
+    memcpy(inst->instruccion, buffer->stream + desplazamiento, len_aux);
+    desplazamiento += len_aux;
+
+    memcpy(&len_aux, buffer->stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+    inst->file_tag = malloc(len_aux);
+    memcpy(inst->file_tag, buffer->stream + desplazamiento, len_aux);
+    desplazamiento += len_aux;
+
+    memcpy(&len_aux, buffer->stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+    inst->file = malloc(len_aux);
+    memcpy(inst->file, buffer->stream + desplazamiento, len_aux);
+    desplazamiento += len_aux;
+
+    memcpy(&len_aux, buffer->stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+    inst->tag = malloc(len_aux);
+    memcpy(inst->tag, buffer->stream + desplazamiento, len_aux);
+    desplazamiento += len_aux;
+
+    memcpy(&len_aux, buffer->stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+    inst->direccion = malloc(len_aux);
+    memcpy(inst->direccion, buffer->stream + desplazamiento, len_aux);
+    desplazamiento += len_aux;
+
+    memcpy(&len_aux, buffer->stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+    inst->contenido = malloc(len_aux);
+    memcpy(inst->contenido, buffer->stream + desplazamiento, len_aux);
+    desplazamiento += len_aux;
+
+    memcpy(&inst->tamanio, buffer->stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(&len_aux, buffer->stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+    inst->file_tag_destino = malloc(len_aux);
+    memcpy(inst->file_tag_destino, buffer->stream + desplazamiento, len_aux);
+
+    return inst;
+}
+
+probando* recibir_instruccion(int fd_origen) {
+    uint32_t size;
+    void* payload = recibir_buffer(&size, fd_origen);
+    if (payload == NULL) return NULL;
+
+    t_buffer buffer = { .size = size, .stream = payload };
+    probando* inst = deserializar_instruccion_de_buffer(&buffer);
+    free(payload);
+    return inst;
+}
+
+void recibir_mensaje_worker(int fd_origen, t_log* logger) {
+    probando* inst = recibir_instruccion(fd_origen);
+    if (inst == NULL) {
+        log_error(logger, "Error al recibir instrucción del Worker");
+        return;
+    }
+
+    log_info(logger, "Instrucción recibida:");
+    log_info(logger, " - instruccion: %s", inst->instruccion);
+    log_info(logger, " - file_tag: %s", inst->file_tag);
+    log_info(logger, " - file: %s", inst->file);
+    log_info(logger, " - tag: %s", inst->tag);
+    log_info(logger, " - direccion: %s", inst->direccion);
+    log_info(logger, " - contenido: %s", inst->contenido);
+    log_info(logger, " - tamanio: %u", inst->tamanio);
+    log_info(logger, " - file_tag_destino: %s", inst->file_tag_destino);
+
+    
+    free(inst->instruccion);
+    free(inst->file_tag);
+    free(inst->file);
+    free(inst->tag);
+    free(inst->direccion);
+    free(inst->contenido);
+    free(inst->file_tag_destino);
+    free(inst);
 }

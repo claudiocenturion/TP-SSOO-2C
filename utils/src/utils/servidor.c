@@ -115,7 +115,7 @@ void recibir_path(int socket_query, int socket_worker ,t_log* logger) {
     free(buffer);
 }
 
-void recibir_mensaje_worker(int socket_cliente, t_log* logger)
+/*void recibir_mensaje_worker(int socket_cliente, t_log* logger)
 {
     int codigo_operacion;
     if (recv(socket_cliente, &codigo_operacion, sizeof(int), MSG_WAITALL) <= 0)
@@ -133,7 +133,7 @@ void recibir_mensaje_worker(int socket_cliente, t_log* logger)
 
     log_info(logger, "Me llego del worker: %s ", buffer);
     free(buffer);
-}
+}*/
 
 
 char* recibir_mensaje_con_respuesta(int socket_cliente, t_log* logger) {
