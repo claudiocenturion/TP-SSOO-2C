@@ -137,15 +137,14 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
             token->tag = strtok(NULL, ":");
         }
 
-        printf("---- TOKEN PARSEADO ----\n");
-        printf("instruccion: %s\n", token->instruccion);
+        /*printf("instruccion: %s\n", token->instruccion);
         printf("file: %s\n", token->file);
         printf("tag: %s\n", token->tag);
         printf("direccion: %s\n", token->direccion);
         printf("contenido: %s\n", token->contenido);
         printf("tamanio: %u\n", token->tamanio);
         printf("file_tag_destino: %s\n", token->file_tag_destino);
-
+*/
         log_info(logger, "Ejecutando instrucción: %s", token->instruccion);
 
         ejecutar_instrucciones(token, conexion_storage);
