@@ -16,5 +16,6 @@ void crear_filesystem(char* punto_montaje, t_log* logger);//Leer super_block.con
 
 void cargar_filesystem_existente(char* punto_montaje, t_log* logger);
 
+void crear_file(char* punto_montaje, char* file_tag, t_log* logger);
 
 #endif
