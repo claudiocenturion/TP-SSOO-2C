@@ -124,6 +124,7 @@ void* atender_cliente(void* args_ptr) {
             push(cola_ready_aging,query);   
             pthread_mutex_unlock(&mutex_query);
             if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0){
+                sem_post(&sem_replanificar);
                 query_aging(query);// le hace el post al planificador
             } else {
                 sem_post(&sem_replanificar);

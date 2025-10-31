@@ -90,10 +90,12 @@ void interrumpir(worker* worker_prueba){
 
 void* aplicar_aging(void* arg){
     PCB* query = (PCB*) arg;
+    
     while(1){
+        sleep(1);
         //sem_wait(&sem_aging);
         if(query->estado == READY && query->prioridad > 0){
-            sleep(1);
+            
             //query->tiempo_esperando++;
             query->prioridad--;
             //printf("Tiempo de espera: %d\n", query->tiempo_esperando);
