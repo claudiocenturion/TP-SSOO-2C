@@ -8,6 +8,14 @@
 #include <commons/log.h>
 #include "pcb_io.h"
 
+#define COLOR_RESET   "\033[0m"
+#define COLOR_ROJO    "\033[1;31m"
+#define COLOR_VERDE   "\033[1;32m"
+#define COLOR_AMARILLO "\033[1;33m"
+#define COLOR_AZUL    "\033[1;34m"
+#define COLOR_MAGENTA "\033[1;35m"
+#define COLOR_CIAN    "\033[1;36m"
+
 extern char* TIEMPO_AGING;
 
 
@@ -99,12 +107,12 @@ void* aplicar_aging(void* arg){
             //query->tiempo_esperando++;
             query->prioridad--;
             //printf("Tiempo de espera: %d\n", query->tiempo_esperando);
-            printf("Aumentando prioridad: %d\n", query->prioridad);
+            printf("Query %d: Aumentando prioridad: %d\n", query->id, query->prioridad);
             sem_post(&sem_replanificar);
         }
         else{
-            printf("No se puede aumentar la prioridad de la query %d\n", query->id);
-            break;
+            //printf("No se puede aumentar la prioridad de la query %d y su prioridad es %d y su estado es %d\n", query->id, query->prioridad, query->estado);
+            //break;
         }
         //else{break;}
     }
@@ -155,7 +163,7 @@ void* hilo_replanificador(void* args_ptr) {
                 log_info(logger, "Asignando Query %d al Worker %d", query_a_replanificar->id, w->id);
                 enviar_pcb(w->cpu_fd, query_a_replanificar, 1);
             } else if (w != NULL && w->libre == false) {
-                log_info(logger, "Se desaloja la Query %d con prioridad %d del Worker %p", query_a_replanificar->id, query_a_replanificar->prioridad, w);
+                log_info(logger, COLOR_ROJO "Se desaloja la Query %d con prioridad %d del Worker %p" COLOR_RESET, query_a_replanificar->id, query_a_replanificar->prioridad, w);
                 //query = desalojar_worker(worker_prueba);
                 interrumpir(w);//MANDO EL 9
 

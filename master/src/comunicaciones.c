@@ -3,6 +3,14 @@
 #include "pcb_io.h"
 #include <semaphore.h>
 
+#define COLOR_RESET   "\033[0m"
+#define COLOR_ROJO    "\033[1;31m"
+#define COLOR_VERDE   "\033[1;32m"
+#define COLOR_AMARILLO "\033[1;33m"
+#define COLOR_AZUL    "\033[1;34m"
+#define COLOR_MAGENTA "\033[1;35m"
+#define COLOR_CIAN    "\033[1;36m"
+
 t_list* lista_workers;
 t_list* lista_querys;
 t_queue *cola_ready;
@@ -62,7 +70,7 @@ void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
         for (int i = 0; i < list_size(lista_querys); i++) {
             PCB * query_aux = (PCB*)list_get(lista_querys, i);
             if (query_aux->fd_query == cliente_fd) {
-                list_remove(lista_querys, i); // sacar de lista_querys
+                //list_remove(lista_querys, i); // sacar de lista_querys
                 log_info(logger,"Se desconecta un Query Control. Se finaliza la Query %d ...",query_aux->id);
                 // NO hacer free(query_aux) todavia, si puede estar en cola_ready
                 // por ahora se desconecta la query pero puede estar pendiente en READY 
@@ -193,11 +201,31 @@ void* atender_cliente(void* args_ptr) {
                 break;
         case QUERY_DESALOJADA:
                 PCB* query_desalojada = recibir_pcb(*cliente_fd);
-                log_info(logger, "Query %d desalojada con PC=%d", query_desalojada->id, query_desalojada->pc);
-                pthread_mutex_lock(&mutex_query);
-                list_add(cola_ready_aging, query_desalojada);
-                pthread_mutex_unlock(&mutex_query);
-                sem_post(&sem_aging);
+                query_desalojada->estado = READY;
+                // quiero buscar en la lista de querys y cambiar el estado de la query desalojada a READY
+                // logeame l
+                log_info(logger, COLOR_AMARILLO "Lista de querys:" COLOR_RESET);
+                //logueame el tamaño de la lista de querys
+                log_info(logger, COLOR_AMARILLO "Tamaño de la lista de querys: %d" COLOR_RESET, list_size(lista_querys));
+                for (int i = 0; i < list_size(lista_querys); i++) {
+                    PCB* query_aux = (PCB*) list_get(lista_querys, i);
+                    if (query_aux->id == query_desalojada->id) {
+                        query_aux->estado = READY;
+                        query_aux->pc = query_desalojada->pc;
+                        query_aux->prioridad = query_desalojada->prioridad;
+                        pthread_mutex_lock(&mutex_query);
+                        push(cola_ready_aging, query_aux);
+                        pthread_mutex_unlock(&mutex_query);
+                        log_info(logger, COLOR_VERDE "Query %d desalojada con estado %d" COLOR_RESET, query_aux->id, query_aux->estado);
+                        break;
+                    }
+                }
+                //log_info(logger, COLOR_ROJO "Query %d desalojada con estado %d" COLOR_RESET, query_desalojada->id, query_desalojada->estado);
+               // log_info(logger, COLOR_AZUL "Query %d desalojada con PC=%d" COLOR_RESET, query_desalojada->id, query_desalojada->pc);
+                //pthread_mutex_lock(&mutex_query);
+                //push(cola_ready_aging, query_desalojada);
+                //pthread_mutex_unlock(&mutex_query);
+                //sem_post(&sem_aging);
                 sem_post(&sem_replanificar);
                 log_info(logger, "Query %d desalojada y agregada a la cola de READY", query_desalojada->id);
 
