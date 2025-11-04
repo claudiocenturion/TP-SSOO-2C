@@ -98,6 +98,7 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, " - contenido: %s", inst->contenido);
             log_info(logger, " - tamanio: %u", inst->tamanio);
             log_info(logger, " - file_tag_destino: %s", inst->file_tag_destino);
+            crear_file_tag(inst->file, inst->tag);
             free(inst);
         break;
         
@@ -108,8 +109,10 @@ void* atender_cliente(void* args_ptr) {
             }
             log_info(logger, "Instrucción recibida:");
             log_info(logger, " - instruccion: %s", inst->instruccion);
-            log_info(logger, " - file_tag: %s", inst->file_tag);
             log_info(logger, " - file: %s", inst->file);
+            log_info(logger, " - tag: %s", inst->tag);
+            log_info(logger, " - tamanio: %d", inst->tamanio);
+            modificar_tamanio(inst->file, inst->tag, inst->tamanio);
         break;
 
         case WRITE:
@@ -119,8 +122,12 @@ void* atender_cliente(void* args_ptr) {
             }
             log_info(logger, "Instrucción recibida:");
             log_info(logger, " - instruccion: %s", inst->instruccion);
-            log_info(logger, " - file_tag: %s", inst->file_tag);
             log_info(logger, " - file: %s", inst->file);
+            log_info(logger, " - tag: %s", inst->tag);
+            log_info(logger, " - contenido: %s", inst->contenido);
+            log_info(logger, " - direccion: %s", inst->direccion);
+            
+            escribir_instruccion(inst->file, inst->tag, inst->contenido, inst->direccion);
         break;
 
         case READ:
