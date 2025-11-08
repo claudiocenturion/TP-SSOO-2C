@@ -12,13 +12,9 @@
 extern uint32_t FS_SIZE;
 extern uint32_t BLOCK_SIZE;
 
-t_bitarray* bitmap; // variable global del bitmap
+t_bitarray* bitmap; 
 
-// ----------------------------------------------------------------------
-// 🔹 FUNCIONES AUXILIARES DE BITMAP
-// ----------------------------------------------------------------------
 
-// Devuelve el índice del primer bloque libre, o -1 si no hay
 int buscar_bloque_libre(void) {
     int max_bits = bitarray_get_max_bit(bitmap);
     for (int i = 0; i < max_bits; i++) {
@@ -39,9 +35,7 @@ void liberar_bloque(int index) {
     bitarray_clean_bit(bitmap, index);
 }
 
-// ----------------------------------------------------------------------
-// 🔹 CREAR BITMAP INICIAL (cuando FRESH_START=TRUE)
-// ----------------------------------------------------------------------
+// ------------------------------
 void crear_bitmap(const char* punto_montaje, t_log* logger) {
     char path[512];
     sprintf(path, "%s/bitmap.bin", punto_montaje);
@@ -67,9 +61,7 @@ void crear_bitmap(const char* punto_montaje, t_log* logger) {
     log_info(logger, "Bitmap creado en %s (%d bloques → %d bytes)", path, cantidad_bloques, bytes_bitmap);
 }
 
-// ----------------------------------------------------------------------
-// 🔹 GUARDAR BITMAP ACTUALIZADO
-// ----------------------------------------------------------------------
+
 void guardar_bitmap(const char* punto_montaje, t_log* logger) {
     char path[512];
     sprintf(path, "%s/bitmap.bin", punto_montaje);
@@ -87,9 +79,7 @@ void guardar_bitmap(const char* punto_montaje, t_log* logger) {
     log_info(logger, "Bitmap actualizado en disco (%d bytes)", bytes);
 }
 
-// ----------------------------------------------------------------------
-// 🔹 CARGAR BITMAP EXISTENTE (cuando FRESH_START=FALSE)
-// ----------------------------------------------------------------------
+
 void cargar_bitmap_existente(const char* punto_montaje, t_log* logger) {
     char path[512];
     sprintf(path, "%s/bitmap.bin", punto_montaje);
@@ -114,9 +104,7 @@ void cargar_bitmap_existente(const char* punto_montaje, t_log* logger) {
     log_info(logger, "Bitmap cargado correctamente desde %s (%ld bytes)", path, st.st_size);
 }
 
-// ----------------------------------------------------------------------
-// 🔹 CREAR FILESYSTEM DESDE CERO (cuando FRESH_START=TRUE)
-// ----------------------------------------------------------------------
+
 void crear_filesystem(const char* punto_montaje, t_log* logger, uint32_t fs_size, uint32_t block_size) {
     char path[512];
     char buffer[block_size];
@@ -124,14 +112,12 @@ void crear_filesystem(const char* punto_montaje, t_log* logger, uint32_t fs_size
 
     log_info(logger, "crear_filesystem: punto_montaje=%s fs_size=%d block_size=%d", punto_montaje, fs_size, block_size);
 
-    // Crear estructura base
     mkdir(punto_montaje, 0777);
     sprintf(path, "%s/physical_blocks", punto_montaje);
     mkdir(path, 0777);
     sprintf(path, "%s/files", punto_montaje);
     mkdir(path, 0777);
 
-    // Crear bloques físicos
     int cantidad_bloques = fs_size / block_size;
     for (int i = 0; i < cantidad_bloques; i++) {
         sprintf(path, "%s/physical_blocks/block%04d.dat", punto_montaje, i);
@@ -145,7 +131,7 @@ void crear_filesystem(const char* punto_montaje, t_log* logger, uint32_t fs_size
     }
     log_info(logger, "Se crearon %d bloques físicos", cantidad_bloques);
 
-    // Crear superblock.config
+   
     sprintf(path, "%s/superblock.config", punto_montaje);
     FILE* super = fopen(path, "w");
     if (!super) {
@@ -157,10 +143,10 @@ void crear_filesystem(const char* punto_montaje, t_log* logger, uint32_t fs_size
     fclose(super);
     log_info(logger, "superblock.config creado");
 
-    // Crear bitmap
+  
     crear_bitmap(punto_montaje, logger);
 
-    // Crear estructura del archivo inicial (initial_file:BASE)
+  
     sprintf(path, "%s/files/initial_file", punto_montaje);
     mkdir(path, 0777);
     sprintf(path, "%s/files/initial_file/BASE", punto_montaje);
@@ -168,7 +154,7 @@ void crear_filesystem(const char* punto_montaje, t_log* logger, uint32_t fs_size
     sprintf(path, "%s/files/initial_file/BASE/logical_blocks", punto_montaje);
     mkdir(path, 0777);
 
-    // Crear metadata.config
+   
     sprintf(path, "%s/files/initial_file/BASE/metadata.config", punto_montaje);
     FILE* meta = fopen(path, "w");
     if (!meta) {
@@ -194,9 +180,7 @@ void crear_filesystem(const char* punto_montaje, t_log* logger, uint32_t fs_size
     log_info(logger, "Filesystem inicializado correctamente en %s", punto_montaje);
 }
 
-// ----------------------------------------------------------------------
-// 🔹 INICIALIZAR FILESYSTEM GENERAL (se llama desde main)
-// ----------------------------------------------------------------------
+
 void inicializar_file_system(const char* punto_montaje, const char* fresh_start_flag, t_log* logger) {
     if (strcasecmp(fresh_start_flag, "TRUE") == 0) {
         log_info(logger, "FRESH_START=TRUE → formateando FileSystem");
