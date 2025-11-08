@@ -1,12 +1,14 @@
 #include "instrucciones.h"
-
 #include <sys/stat.h>
 #include <unistd.h>
 #include <string.h>
 #include <stdio.h>
+#include <unistd.h>
+#include <dirent.h>
 
 extern t_log* logger;
 extern char* PUNTO_MONTAJE;
+#define BLOCK_SIZE 128
 
 // Crear un nuevo File:Tag
 void crear_file_tag(char* file, char* tag) {
@@ -53,9 +55,10 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
     char path[512];
     char linea[512];
     char linea2[512];
+    char directorio[512];
     char nuevo_contenido[4096] = ""; // buffer para reescribir el archivo
-
-    chdir("/MATERIAS/BASE");
+    sprintf(directorio, "/%s/%s", file, tag);
+    chdir(directorio);
 
     sprintf(path, "%s/%s/metadata.config", file, tag);
     FILE *archivo = fopen(path, "r");
@@ -68,7 +71,7 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
         if (strncmp(linea, "BLOCKS=", 7) == 0) {
             sprintf(linea, "BLOCKS=[%d]\n", tamanio);
         }
-        strcat(nuevo_contenido, linea);
+        strcat(nuevo_contenido, linea); //se va concatenando cada linea del archivo en nuevo_contenido (en cada iteracion).
     }
 
     fclose(archivo);
@@ -82,10 +85,85 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
     fputs(nuevo_contenido, archivo);
     fclose(archivo);
 
-    archivo = fopen(path, "r");
-    while (fgets(linea, sizeof(linea), archivo) != NULL) {
-        printf("%s", linea);
-    }
+    //archivo = fopen(path, "r");
+    //while (fgets(linea, sizeof(linea), archivo) != NULL) {
+    //    printf("%s", linea);
+    //}
 
     printf("Archivo actualizado correctamente.\n");
 }
+/*void modificar_tamanio(char* file, char* tag, uint32_t nuevo_tamanio) {
+    char metadata_path[512];
+    char bitmap [512] = "/home/utnso/storage/bitmap.bin";
+    sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
+
+    t_config* metadata = config_create(metadata_path);
+    if (!metadata) {
+        perror("No se pudo abrir metadata.config");
+        return;
+    }
+
+    uint32_t tamanio_actual = config_get_int_value(metadata, "TAMAÑO");
+
+    // Cargar bloques actuales
+    char** bloques_actuales = config_get_array_value(metadata, "BLOCKS");
+    int cantidad_actual = 0;
+    for (int i = 0; bloques_actuales[i] != NULL; i++) cantidad_actual++;
+
+    uint32_t cantidad_nueva = (nuevo_tamanio + BLOCK_SIZE - 1) / BLOCK_SIZE;
+
+    printf("TRUNCATE: de %d bloques a %d bloques\n", cantidad_actual, cantidad_nueva);
+
+    if (cantidad_nueva > cantidad_actual) {
+        // Aumentar tamaño → agregar bloques
+        int bloques_a_agregar = cantidad_nueva - cantidad_actual;
+
+        // Abrir bitmap
+        FILE* f_bitmap = fopen(bitmap, "r+");
+        struct stat st;
+        stat(bitmap, &st);
+        char* data = malloc(st.st_size);
+        fread(data, 1, st.st_size, f_bitmap);
+        t_bitarray* bitmap = bitarray_create_with_mode(data, st.st_size, LSB_FIRST);
+
+        // Buscar bloques libres
+        for (int i = 0; i < bloques_a_agregar; i++) {
+            int bloque_libre = -1;
+            for (int j = 0; j < bitarray_get_max_bit(bitmap); j++) {
+                if (!bitarray_test_bit(bitmap, j)) {
+                    bloque_libre = j;
+                    bitarray_set_bit(bitmap, j);
+                    break;
+                }
+            }
+            if (bloque_libre == -1) {
+                printf("No hay bloques libres!\n");
+                break;
+            }
+
+            // Crear hardlink
+            char bloque_fisico[512];
+            sprintf(bloque_fisico, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, bloque_libre);
+
+            char bloque_logico[512];
+            sprintf(bloque_logico, "%s/files/%s/%s/logical_blocks/%06d.dat",
+                    PUNTO_MONTAJE, file, tag, cantidad_actual + i);
+
+            link(bloque_fisico, bloque_logico);
+            printf("Hardlink creado: %s -> %s\n", bloque_logico, bloque_fisico);
+        }
+
+        rewind(f_bitmap);
+        fwrite(bitmap->bitarray, 1, st.st_size, f_bitmap);
+        fclose(f_bitmap);
+        bitarray_destroy(bitmap);
+        free(data);
+    }
+
+    // Actualizar tamaño
+    config_set_value(metadata, "TAMAÑO", string_itoa(nuevo_tamanio));
+    config_save(metadata);
+    config_destroy(metadata);
+
+    printf("Metadata actualizada correctamente.\n");
+}*/
