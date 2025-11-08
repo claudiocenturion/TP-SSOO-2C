@@ -39,17 +39,30 @@ int buscar_marco_libre(t_bitarray* bitarray_memoria, t_log* logger){
     return -1;
 }
 
-tabla_de_paginas* buscar_pagina(t_memoria* memoria, uint16_t nro_pagina){
+t_pagina* buscar_pagina(t_memoria* memoria, uint16_t nro_pagina){
     
 }
 
-tabla_de_paginas* crear_tabla_de_paginas(uint16_t nro_pagina){
-    tabla_de_paginas* tabla_de_paginas = malloc(sizeof(tabla_de_paginas));
-    tabla_de_paginas->nro_pagina = nro_pagina;
-    tabla_de_paginas->nro_marco = -1;
-    tabla_de_paginas->presencia = false;
-    tabla_de_paginas->modificado = false;
-    tabla_de_paginas->uso = false;
-    tabla_de_paginas->validez = false;
+
+t_list* llenar_tabla_de_paginas(t_list* tabla_de_paginas, uint16_t cantidad_paginas){
+    
+    if (list_size(tabla_de_paginas) < cantidad_paginas){
+     for(int i = list_size(tabla_de_paginas); i < cantidad_paginas; i++){
+        t_pagina* pagina = malloc(sizeof(t_pagina));
+        pagina->nro_pagina = i;
+        pagina->nro_marco = 0;
+        pagina->presencia = false;
+        pagina->modificado = false;
+        pagina->uso = false;
+        list_add(tabla_de_paginas, pagina);
+        }      
+    }else{
+        // recorre la lista de atras para adelante y saca los elementos que sobran
+        for(int i = list_size(tabla_de_paginas) - 1; i >= cantidad_paginas; i--){
+            t_pagina* pagina = list_remove(tabla_de_paginas, i);
+            free(pagina);
+        }
+        }
+    
     return tabla_de_paginas;
 }

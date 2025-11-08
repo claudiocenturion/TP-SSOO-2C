@@ -57,7 +57,7 @@ void ejecutar_commit(probando* token, int conexion_storage);
 void ejecutar_flush(probando* token, int conexion_storage);
 void ejecutar_delete(probando* token, int conexion_storage);
 
-void ejecutar_instrucciones(probando* token, int conexion_storage);
+
 
 t_buffer* crear_buffer_instruccion(const probando* inst);
 t_paquete* crear_paquete_instruccion(const probando* inst, op_code codigo);

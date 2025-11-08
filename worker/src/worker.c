@@ -22,6 +22,21 @@
 #define COLOR_MAGENTA "\033[1;35m"
 #define COLOR_CIAN    "\033[1;36m"
 
+t_list* lista_de_tabla_de_paginas;
+
+// Variables globales de configuración
+t_config* config;
+char* PUERTO_MASTER;
+char* IP_MASTER;
+char* LOG_LEVEL;
+char* PUERTO_STORAGE;
+char* IP_STORAGE;
+int TAM_MEMORIA = 0;
+int RETARDO_MEMORIA;
+char* ALGORITMO_REEMPLAZO;
+char* PATH_SCRIPTS;
+int CANT_MARCOS;
+uint32_t TAM_BLOCK;
 uint8_t PC = 0; 
 
 bool detener_ejecucion = false;
@@ -40,10 +55,11 @@ typedef struct {
 t_bitarray* bitarray_memoria;
 
 void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage);
-void ejecutar_instrucciones(probando* token, int conexion_storage);
+void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb);
 void* hilo_escucha_master(void* arg);
 void* hilo_ejecutor(void* arg);
 void ciclo_worker(int conexion_master, int conexion_storage, t_log* logger);
+void inicializar_configuracion(t_config* config_file);
 
 
 void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage) {
@@ -128,8 +144,15 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
         else if (strcmp(token->instruccion, "END") == 0) {
             // no tiene parámetros
         }
-
+        log_info(logger, "Ejecutando instrucción: %s", token->instruccion);
         // dividir file:tag
+        printf("file_tag: %s\n", token->file_tag);
+        printf("file: %s\n", token->file);
+        printf("tag: %s\n", token->tag);
+        printf("direccion: %s\n", token->direccion);
+        printf("contenido: %s\n", token->contenido);
+        printf("tamanio: %u\n", token->tamanio);
+        printf("file_tag_destino: %s\n", token->file_tag_destino);
         token->file = NULL;
         token->tag = NULL;
         if (token->file_tag) {
@@ -137,17 +160,9 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
             token->tag = strtok(NULL, ":");
         }
 
-        /*printf("instruccion: %s\n", token->instruccion);
-        printf("file: %s\n", token->file);
-        printf("tag: %s\n", token->tag);
-        printf("direccion: %s\n", token->direccion);
-        printf("contenido: %s\n", token->contenido);
-        printf("tamanio: %u\n", token->tamanio);
-        printf("file_tag_destino: %s\n", token->file_tag_destino);
-*/
-        log_info(logger, "Ejecutando instrucción: %s", token->instruccion);
+        
 
-        ejecutar_instrucciones(token, conexion_storage);
+        ejecutar_instrucciones(token, conexion_storage, query_ejecutar);
 
         free(token);
 
@@ -166,29 +181,52 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
     free(query_ejecutar);
 }
 
-void ejecutar_instrucciones(probando* token, int conexion_storage){
+t_tabla* buscar_tabla_de_paginas(uint16_t query_id){
+    for(int i = 0; i < list_size(lista_de_tabla_de_paginas); i++){
+        t_tabla* tabla_de_paginas = list_get(lista_de_tabla_de_paginas, i);
+        if(tabla_de_paginas->query_id == query_id){
+            return tabla_de_paginas;
+        }
+    }
+}
+
+void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb){
     if (!token || !token->instruccion) return;
-printf("Ejecutando instrucción: %s\n", token->instruccion);
+//printf("Ejecutando instrucción: %s\n", token->instruccion);
     if(strcmp(token->instruccion, "CREATE") == 0){
+        t_tabla *tabla_de_paginas = malloc(sizeof(t_tabla));
+        tabla_de_paginas->query_id = pcb->id;
+        tabla_de_paginas->tabla_de_paginas = list_create();
+        list_add(lista_de_tabla_de_paginas, tabla_de_paginas);
+        printf("Tabla de paginas creada para query %d\n", pcb->id); 
         uint32_t op_create = 7;
         //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
         enviar_instruccion(conexion_storage, token, 7);
         printf("Instrucción enviada: %s\n", token->instruccion);
     } else if(strcmp(token->instruccion, "TRUNCATE") == 0){
         uint32_t op_create = 8;
-        //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+        t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
+        llenar_tabla_de_paginas(tabla_aux->tabla_de_paginas, token->tamanio/TAM_BLOCK);
+        //mostra la tabla de paginas
+        for(int i = 0; i < list_size(tabla_aux->tabla_de_paginas); i++){
+            t_pagina* pagina = list_get(tabla_aux->tabla_de_paginas, i);
+            printf("Pagina %d: %d\n", pagina->nro_pagina, pagina->nro_marco);
+        }
+        printf("Tabla de paginas actualizada para query %d\n", pcb->id);
         enviar_instruccion(conexion_storage, token, 8);
     } else if(strcmp(token->instruccion, "WRITE") == 0){
         uint32_t op_create = 9;
+        //buscar la pagina en la tabla de paginas
+        //si no esta presente, traerla del storage
+        //escribirla en la memoria
+        //actualizar la tabla de paginas
         //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
         enviar_instruccion(conexion_storage, token, 9);
     } else if(strcmp(token->instruccion, "READ") == 0){
         uint32_t op_create = 10;
-        //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
         enviar_instruccion(conexion_storage, token, 10);
     } else if(strcmp(token->instruccion, "TAG") == 0){
         uint32_t op_create = 11;
-        //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
         enviar_instruccion(conexion_storage, token, 11);
     }
 }
@@ -288,33 +326,28 @@ void ciclo_worker(int conexion_master, int conexion_storage, t_log* logger) {
     pthread_mutex_unlock(&mutex_pending);
 }
 
-int main(int argc, char* argv[]) {
-    t_config* config;
-    char* PUERTO_MASTER;
-    char* IP_MASTER;
-    char * LOG_LEVEL;
-    char* PUERTO_STORAGE;
-    char* IP_STORAGE;
-    int TAM_MEMORIA = 0;
-    int RETARDO_MEMORIA;
-    char* ALGORITMO_REEMPLAZO;
-    char* PATH_SCRIPTS;
-    int CANT_MARCOS;
-
-    int *conexion_master = malloc(sizeof(int));
-    int *conexion_storage = malloc(sizeof(int));
-
-    char* archivo_config = argv[1];
-    uint16_t id_worker = atoi(argv[2]);
-
-    config = iniciar_config(archivo_config);
-
+void inicializar_configuracion(t_config* config_file) {
+    config = config_file;
     IP_MASTER = config_get_string_value(config, "IP_MASTER");
     PUERTO_MASTER = config_get_string_value(config, "PUERTO_MASTER");
     LOG_LEVEL = config_get_string_value(config, "LOG_LEVEL");
     IP_STORAGE = config_get_string_value(config, "IP_STORAGE");
     PUERTO_STORAGE = config_get_string_value(config, "PUERTO_STORAGE");
     TAM_MEMORIA = config_get_int_value(config, "TAM_MEMORIA");
+    RETARDO_MEMORIA = config_get_int_value(config, "RETARDO_MEMORIA");
+    ALGORITMO_REEMPLAZO = config_get_string_value(config, "ALGORITMO_REEMPLAZO");
+    PATH_SCRIPTS = config_get_string_value(config, "PATH_SCRIPTS");
+}
+
+int main(int argc, char* argv[]) {
+    int *conexion_master = malloc(sizeof(int));
+    int *conexion_storage = malloc(sizeof(int));
+
+    char* archivo_config = argv[1];
+    uint16_t id_worker = atoi(argv[2]);
+
+    t_config* config_file = iniciar_config(archivo_config);
+    inicializar_configuracion(config_file);
     int levelWorker = level_del_log(LOG_LEVEL);
 
     t_log* logger =  iniciar_logger("worker.log","WORKER_LOGGER", levelWorker);
@@ -338,7 +371,7 @@ int main(int argc, char* argv[]) {
     else log_error(logger, "Handshake ERROR");
 
     uint32_t BLOCK_SIZE = recibir_tamanio_bloque(*conexion_storage);
-   
+    TAM_BLOCK = BLOCK_SIZE;
 
     CANT_MARCOS = TAM_MEMORIA / BLOCK_SIZE;
 
@@ -356,13 +389,15 @@ int main(int argc, char* argv[]) {
     paquete(*conexion_master);
     paquete(*conexion_storage);
 
+    lista_de_tabla_de_paginas = list_create();
+
     ciclo_worker(*conexion_master, *conexion_storage, logger);
 
     t_list* lista_conexiones = list_create();
     list_add(lista_conexiones, conexion_master);
     list_add(lista_conexiones, conexion_storage);
 
-    terminar_programa(lista_conexiones, logger, config);
+    terminar_programa(lista_conexiones, logger, config_file);
 
     return 0;
 }
