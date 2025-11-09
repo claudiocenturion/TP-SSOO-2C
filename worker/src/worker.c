@@ -216,12 +216,23 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb){
         enviar_instruccion(conexion_storage, token, 8);
     } else if(strcmp(token->instruccion, "WRITE") == 0){
         uint32_t op_create = 9;
+        int cant_paginas_a_pedir = sizeof(token->contenido)/TAM_BLOCK;
+        uint16_t nro_pagina = obtener_nro_pagina(token->direccion, TAM_BLOCK);
+        t_pagina* pagina = buscar_pagina(tabla_aux->tabla_de_paginas, nro_pagina);
+        if(pagina->presencia == false){//page fault
+            for(int i = 0; i < cant_paginas_a_pedir; i++){
+                enviar_instruccion(conexion_storage, token, 9);
+                
+            }
+        }else{
+            //escribirla en la memoria
+            //actualizar la tabla de paginas
+        }
         //buscar la pagina en la tabla de paginas
         //si no esta presente, traerla del storage
         //escribirla en la memoria
         //actualizar la tabla de paginas
         //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
-        enviar_instruccion(conexion_storage, token, 9);
     } else if(strcmp(token->instruccion, "READ") == 0){
         uint32_t op_create = 10;
         enviar_instruccion(conexion_storage, token, 10);

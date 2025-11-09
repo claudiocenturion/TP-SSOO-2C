@@ -31,6 +31,7 @@ t_memoria* inicializar_memoria(uint32_t TAM_MEMORIA, uint32_t BLOCK_SIZE, t_log*
 t_pagina* buscar_pagina(t_memoria* memoria, uint16_t nro_pagina);
 t_list* llenar_tabla_de_paginas(t_list* tabla_de_paginas, uint16_t cantidad_paginas);
 t_list* crear_tabla_de_paginas(void);
+int obtener_nro_pagina(uint16_t direccion_logica,uint32_t BLOCK_SIZE);
 
 
 #endif

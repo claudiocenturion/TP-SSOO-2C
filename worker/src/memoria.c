@@ -39,8 +39,16 @@ int buscar_marco_libre(t_bitarray* bitarray_memoria, t_log* logger){
     return -1;
 }
 
-t_pagina* buscar_pagina(t_memoria* memoria, uint16_t nro_pagina){
+t_pagina* buscar_pagina(t_list* tabla_de_paginas, uint16_t nro_pagina){
     
+    for(int i = 0; i < list_size(tabla_de_paginas); i++){
+        t_pagina* pagina = list_get(tabla_de_paginas, i);
+        if(pagina->nro_pagina == nro_pagina){
+            return pagina;
+        }
+    }
+    log_error(logger, "Pagina %d no encontrada", nro_pagina);
+    return -1;
 }
 
 
