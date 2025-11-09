@@ -54,4 +54,5 @@ void leer_consola(t_log* logger);
 void paquete(int conexion);
 void enviar_path(char* mensaje, int socket_cliente);
 void enviar_mensaje_storage_instruccion(uint32_t op,char* mensaje, int socket_cliente);
+void enviar_mensaje_write(char* mensaje, int socket_cliente);
 #endif

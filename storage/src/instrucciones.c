@@ -8,7 +8,8 @@
 
 extern t_log* logger;
 extern char* PUNTO_MONTAJE;
-#define BLOCK_SIZE 128
+extern uint32_t BLOCK_SIZE;
+#define PHYSICAL_PATH "/home/utnso/storage/physical_blocks"
 
 // Crear un nuevo File:Tag
 void crear_file_tag(char* file, char* tag) {
@@ -29,7 +30,7 @@ void crear_file_tag(char* file, char* tag) {
     sprintf(path_tag, "%s/%s", path_file, tag);
     mkdir(path_tag, 0777);//creamos el tag dentro de la carpeta
 
-    // 4️ Crear metadata.config
+
     sprintf(path_metadata, "%s/metadata.config", path_tag);
     FILE* metadata = fopen(path_metadata, "w");
     if (!metadata) {
@@ -40,15 +41,57 @@ void crear_file_tag(char* file, char* tag) {
     fprintf(metadata,"TAMANIO=0\n""BLOCKS=[]\n""ESTADO=WORK_IN_PROGRESS\n");
     fclose(metadata);
 
-    // 5️ Crear carpeta logical_blocks/
+ 
     sprintf(path_logical, "%s/logical_blocks", path_tag);
     mkdir(path_logical, 0777);
 
     log_info(logger, "CREATE -> File: %s | Tag: %s creado correctamente", file, tag);
 }
 
-void escribir_instruccion(char* file, char* tag, char* contenido, char* direccion){
+char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logico, t_log* logger) {
 
+    char metadata_path[512];
+    sprintf(metadata_path, "/home/utnso/storage/files/%s/%s/metadata.config", file, tag);
+
+    t_config* meta = config_create(metadata_path);
+    if (!meta) {
+        log_error(logger, "No se pudo abrir %s", metadata_path);
+        return NULL;
+    }
+
+    char** bloques = config_get_array_value(meta, "BLOCKS");
+    if (!bloques[nro_bloque_logico]) {
+        log_error(logger, "Bloque logico %d no encontrado en %s", nro_bloque_logico, metadata_path);
+        config_destroy(meta);
+        return NULL;
+    }
+
+    int bloque_fisico = atoi(bloques[nro_bloque_logico]);
+    log_info(logger, "Leyendo bloque logico %d → físico %d", nro_bloque_logico, bloque_fisico);
+
+
+    char bloque_path[512];
+    sprintf(bloque_path, "%s/block%04d.dat", PHYSICAL_PATH, bloque_fisico);
+
+    FILE* f = fopen(bloque_path, "rb");
+    if (!f) {
+        log_error(logger, "No se pudo abrir bloque fisico %s", bloque_path);
+        config_destroy(meta);
+        return NULL;
+    }
+
+    char* buffer = malloc(BLOCK_SIZE + 1);
+    memset(buffer, 0, BLOCK_SIZE + 1);
+    fread(buffer, 1, BLOCK_SIZE, f);
+    fclose(f);
+
+    log_info(logger, "Bloque leido correctamente (%s)", bloque_path);
+
+    config_destroy(meta);
+    for (int i = 0; bloques[i] != NULL; i++) free(bloques[i]);
+    free(bloques);
+
+    return buffer;
 }
 
 void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
@@ -90,7 +133,7 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
     //    printf("%s", linea);
     //}
 
-    printf("Archivo actualizado correctamente.\n");
+    printf("Archivo actualizado correctamente\n");
 }
 /*void modificar_tamanio(char* file, char* tag, uint32_t nuevo_tamanio) {
     char metadata_path[512];

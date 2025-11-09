@@ -126,8 +126,9 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, " - tag: %s", inst->tag);
             log_info(logger, " - contenido: %s", inst->contenido);
             log_info(logger, " - direccion: %s", inst->direccion);
-            
-            escribir_instruccion(inst->file, inst->tag, inst->contenido, inst->direccion);
+            uint16_t nro_bloque_logico = inst->direccion/BLOCK_SIZE;
+            char * contenido = leer_bloque_logico(inst->file, inst->tag, nro_bloque_logico, logger);
+            enviar_mensaje_write(contenido, *cliente_fd);
         break;
 
         case READ:

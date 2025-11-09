@@ -12,4 +12,5 @@
 #include <commons/config.h>
 
 void crear_file_tag(char* file, char* tag);
+char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logico, t_log* logger)
 #endif
