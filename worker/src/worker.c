@@ -13,7 +13,7 @@
 #include "commons/log.h"
 #include "commons/collections/list.h"
 #include "commons/bitarray.h"
-
+#include "commons/string.h"
 #define COLOR_RESET   "\033[0m"
 #define COLOR_ROJO    "\033[1;31m"
 #define COLOR_VERDE   "\033[1;32m"
@@ -21,6 +21,8 @@
 #define COLOR_AZUL    "\033[1;34m"
 #define COLOR_MAGENTA "\033[1;35m"
 #define COLOR_CIAN    "\033[1;36m"
+
+t_memoria* memoria;
 
 t_list* lista_de_tabla_de_paginas;
 
@@ -55,12 +57,11 @@ typedef struct {
 t_bitarray* bitarray_memoria;
 
 void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage);
-void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb);
 void* hilo_escucha_master(void* arg);
 void* hilo_ejecutor(void* arg);
 void ciclo_worker(int conexion_master, int conexion_storage, t_log* logger);
 void inicializar_configuracion(t_config* config_file);
-
+void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb, t_log* logger);
 
 void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage) {
     FILE* archivo = fopen(query_ejecutar->path_query, "r");
@@ -162,7 +163,7 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
 
         
 
-        ejecutar_instrucciones(token, conexion_storage, query_ejecutar);
+        ejecutar_instrucciones(token, conexion_storage, query_ejecutar, logger);
 
         free(token);
 
@@ -190,7 +191,7 @@ t_tabla* buscar_tabla_de_paginas(uint16_t query_id){
     }
 }
 
-void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb){
+void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb, t_log* logger){
     if (!token || !token->instruccion) return;
 //printf("Ejecutando instrucción: %s\n", token->instruccion);
     if(strcmp(token->instruccion, "CREATE") == 0){
@@ -215,24 +216,9 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb){
         printf("Tabla de paginas actualizada para query %d\n", pcb->id);
         enviar_instruccion(conexion_storage, token, 8);
     } else if(strcmp(token->instruccion, "WRITE") == 0){
-        uint32_t op_create = 9;
-        int cant_paginas_a_pedir = sizeof(token->contenido)/TAM_BLOCK;
-        uint16_t nro_pagina = obtener_nro_pagina(token->direccion, TAM_BLOCK);
-        t_pagina* pagina = buscar_pagina(tabla_aux->tabla_de_paginas, nro_pagina);
-        if(pagina->presencia == false){//page fault
-            for(int i = 0; i < cant_paginas_a_pedir; i++){
-                enviar_instruccion(conexion_storage, token, 9);
-                
-            }
-        }else{
-            //escribirla en la memoria
-            //actualizar la tabla de paginas
-        }
-        //buscar la pagina en la tabla de paginas
-        //si no esta presente, traerla del storage
-        //escribirla en la memoria
-        //actualizar la tabla de paginas
-        //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+        enviar_instruccion(conexion_storage, token, 9);
+        t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
+        escribir_contenido_en_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->contenido);
     } else if(strcmp(token->instruccion, "READ") == 0){
         uint32_t op_create = 10;
         enviar_instruccion(conexion_storage, token, 10);
@@ -386,7 +372,7 @@ int main(int argc, char* argv[]) {
 
     CANT_MARCOS = TAM_MEMORIA / BLOCK_SIZE;
 
-    t_memoria* memoria = inicializar_memoria(TAM_MEMORIA, BLOCK_SIZE, logger);
+    memoria = inicializar_memoria(TAM_MEMORIA, BLOCK_SIZE, logger);
 
     int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
     if(marco_libre == -1){

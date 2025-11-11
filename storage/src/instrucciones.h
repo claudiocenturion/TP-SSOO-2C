@@ -12,5 +12,6 @@
 #include <commons/config.h>
 
 void crear_file_tag(char* file, char* tag);
-char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logico, t_log* logger)
+char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logico, t_log* logger);
+void modificar_tamanio(char* file, char* tag, uint32_t tamanio);
 #endif

@@ -7,10 +7,11 @@
 #include <commons/log.h>
 #include <math.h>
 #include <commons/collections/list.h>
+#include <utils/cliente.h>
 
 typedef struct {
     uint16_t nro_pagina;
-    uint16_t nro_marco;
+    int16_t nro_marco;
     bool presencia;    
     bool modificado;
     bool uso;
@@ -28,10 +29,10 @@ typedef struct {
 
 int buscar_marco_libre(t_bitarray* bitarray_memoria, t_log* logger);
 t_memoria* inicializar_memoria(uint32_t TAM_MEMORIA, uint32_t BLOCK_SIZE, t_log* logger);
-t_pagina* buscar_pagina(t_memoria* memoria, uint16_t nro_pagina);
+t_pagina* buscar_pagina(t_list* tabla_de_paginas, uint16_t nro_pagina);
 t_list* llenar_tabla_de_paginas(t_list* tabla_de_paginas, uint16_t cantidad_paginas);
 t_list* crear_tabla_de_paginas(void);
 int obtener_nro_pagina(uint16_t direccion_logica,uint32_t BLOCK_SIZE);
-
+void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido);
 
 #endif

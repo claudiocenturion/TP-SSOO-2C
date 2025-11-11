@@ -1,5 +1,6 @@
 #include "comunicaciones.h"
 #include "envios_worker.h"
+#include "instrucciones.h"
 t_list* lista_workers;
 
 extern uint32_t BLOCK_SIZE;
@@ -119,17 +120,23 @@ void* atender_cliente(void* args_ptr) {
             inst = recibir_instruccion(*cliente_fd);
             if (inst == NULL) {
                 log_error(logger, "Error al recibir instrucción del Worker");
+                break;
             }
-            log_info(logger, "Instrucción recibida:");
-            log_info(logger, " - instruccion: %s", inst->instruccion);
+        
+            log_info(logger, "PAGE FAULT detectado en Worker");
             log_info(logger, " - file: %s", inst->file);
             log_info(logger, " - tag: %s", inst->tag);
-            log_info(logger, " - contenido: %s", inst->contenido);
             log_info(logger, " - direccion: %s", inst->direccion);
-            uint16_t nro_bloque_logico = inst->direccion/BLOCK_SIZE;
-            char * contenido = leer_bloque_logico(inst->file, inst->tag, nro_bloque_logico, logger);
-            enviar_mensaje_write(contenido, *cliente_fd);
-        break;
+        
+            //recibir nro de pagina del worker
+            uint16_t nro_pagina;
+            recv(*cliente_fd, &nro_pagina, sizeof(uint16_t), MSG_WAITALL);
+            log_info(logger, "Worker solicitó la página %d", nro_pagina);
+        
+            //enviar bloque al worker
+            enviar_bloque_a_worker(*cliente_fd, inst->file, inst->tag, nro_pagina, logger);
+        
+            break;
 
         case READ:
             inst = recibir_instruccion(*cliente_fd);
