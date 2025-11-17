@@ -196,7 +196,8 @@ void enviar_bloque(int socket, int numero_bloque) {
     sprintf(path, "physical_blocks/block%04d", numero_bloque);
 
     FILE* block = fopen(path, "rb");
-    char buffer[BLOCK_SIZE] = {0};  // inicializa con ceros
+    char buffer[BLOCK_SIZE];
+    memset(buffer, 0, BLOCK_SIZE);
 
     if (block != NULL) {
         fread(buffer, 1, BLOCK_SIZE, block);
