@@ -104,6 +104,7 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
             recv(conexion_storage, buffer_bloque, TAM_BLOCK, MSG_WAITALL);
 
             int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
+            
             memcpy(memoria->memoria_interna + marco_libre * TAM_BLOCK, buffer_bloque, TAM_BLOCK);
             bitarray_set_bit(memoria->bitarray_memoria, marco_libre);
 

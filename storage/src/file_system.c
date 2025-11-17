@@ -190,3 +190,31 @@ void inicializar_file_system(const char* punto_montaje, const char* fresh_start_
         cargar_bitmap_existente(punto_montaje, logger);
     }
 }
+
+void enviar_bloque(int socket, int numero_bloque) {
+    char path[256];
+    sprintf(path, "physical_blocks/block%04d", numero_bloque);
+
+    FILE* block = fopen(path, "rb");
+    char buffer[BLOCK_SIZE] = {0};  // inicializa con ceros
+
+    if (block != NULL) {
+        fread(buffer, 1, BLOCK_SIZE, block);
+        fclose(block);
+    }
+    // si no existe o está vacío, se envía el buffer lleno de ceros
+
+    send(socket, buffer, BLOCK_SIZE, 0);
+}
+
+void recibir_bloque(int socket, int numero_bloque) {
+    char buffer[BLOCK_SIZE];
+    recv(socket, buffer, BLOCK_SIZE, MSG_WAITALL);
+
+    char path[256];
+    sprintf(path, "physical_blocks/block%04d", numero_bloque);
+
+    FILE* block = fopen(path, "wb");
+    fwrite(buffer, 1, BLOCK_SIZE, block);
+    fclose(block);
+}
