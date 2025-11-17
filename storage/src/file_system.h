@@ -10,11 +10,12 @@
 #include <string.h>
 #include <commons/bitarray.h>
 #include <commons/config.h>
-
+extern t_bitarray* bitmap;
 void crear_filesystem(const char* punto_montaje, t_log* logger, uint32_t fs_size, uint32_t block_size);
 void inicializar_file_system(const char* punto_montaje, const char* fresh_start_flag, t_log* logger);
 void crear_bitmap(const char* punto_montaje,t_log* logger);
 void guardar_bitmap(const char* punto_montaje, t_log* logger);
+//int buscar_bloque_libre(void);
 void cargar_bitmap_existente(const char* punto_montaje,t_log* logger);
 
 #endif

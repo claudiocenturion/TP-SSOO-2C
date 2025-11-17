@@ -1,4 +1,5 @@
 #include "instrucciones.h"
+#include "file_system.h"
 #include <sys/stat.h>
 #include <unistd.h>
 #include <string.h>
@@ -9,6 +10,7 @@
 extern t_log* logger;
 extern char* PUNTO_MONTAJE;
 extern uint32_t BLOCK_SIZE;
+//t_bitarray* bitmap; 
 #define PHYSICAL_PATH "/home/utnso/storage/physical_blocks"
 
 // Crear un nuevo File:Tag
@@ -135,6 +137,170 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
 
     printf("Archivo actualizado correctamente\n");
 }
+void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag, uint16_t nro_logico, t_log* logger) 
+{
+    log_info(logger, "Storage: solicitando el bloque logico %d", nro_logico);
+
+    
+    char* contenido = obtener_o_crear_bloque_logico((char*)file, (char*)tag, nro_logico);
+
+    if (contenido == NULL) {
+        log_error(logger, "No se pudo obtener el bloque logico %d para %s/%s", nro_logico, file, tag);
+        return;
+    }
+
+    
+    int tamanio_bloque = 128; 
+    int enviados = send(socket_worker, contenido, tamanio_bloque, 0);
+
+    if (enviados <= 0) {
+        log_error(logger, "Error enviando bloque logico %d al Worker", nro_logico);
+    } else {
+        log_info(logger, "Bloque logico %d (%d bytes) enviado correctamente al Worker", nro_logico, enviados);
+    }
+
+    
+    free(contenido);
+}
+
+char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) {
+
+    char metadata_path[512];
+    sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
+
+    t_config* metadata = config_create(metadata_path);
+    if (!metadata) {
+        log_error(logger, "No se pudo abrir metadata de %s:%s", file, tag);
+        return NULL;
+    }
+
+    t_list* bloques = config_get_array_value(metadata, "BLOCKS");
+    int cant_bloques = list_size(bloques);
+
+    int bloque_fisico = -1;
+
+    
+    if (nro_logico < cant_bloques) {
+        char* bloque2 = list_get(bloques, nro_logico);
+        bloque_fisico = atoi(bloque2);
+    }
+
+    else {
+        //bloque_fisico = obtener_bloque_fisico_libre();
+        bloque_fisico =buscar_bloque_libre();
+        if (bloque_fisico < 0) {
+            log_error(logger, "No hay bloques fisicos libres");
+            config_destroy(metadata);
+            return NULL;
+        }
+        bitarray_set_bit(bitmap, bloque_fisico);
+
+        char nuevo_bloque2[16];
+        sprintf(nuevo_bloque2, "%d", bloque_fisico);
+        list_add(bloques, strdup(nuevo_bloque2));
+
+        
+        config_set_value(metadata, "BLOCKS", generar_string_lista(bloques));
+        config_save(metadata);
+
+        inicializar_bloque_fisico(bloque_fisico);
+    }
+
+    char* contenido = leer_bloque_fisico(bloque_fisico);
+
+    config_destroy(metadata);
+    list_destroy_and_destroy_elements(bloques, free);
+
+    return contenido;
+}
+/*int obtener_bloque_fisico_libre() {
+    int max_bits = bitarray_get_max_bit(bitmap);
+
+    for (int i = 0; i < max_bits; i++) {
+        if (!bitarray_test_bit(bitmap, i)) {
+            return i; // libre
+        }
+    }
+    return -1; // no hay espacio
+}*/
+void inicializar_bloque_fisico(int nro_bloque) {
+
+    char path[512];
+    sprintf(path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque);
+
+    FILE* bloque = fopen(path, "w");
+    if (!bloque) return;
+
+   
+    char buffer[128] = {0};
+    fwrite(buffer, 128, 1, bloque);
+
+    fclose(bloque);
+}
+
+char* leer_bloque_fisico(int nro_bloque) {
+
+    char path[512];
+    sprintf(path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque);
+
+    FILE* f = fopen(path, "r");
+    if (!f) return NULL;
+
+    char* buffer = malloc(4096);
+    fread(buffer, 4096, 1, f);
+
+    fclose(f);
+    return buffer;
+}
+
+
+char* generar_string_lista(t_list* lista) {
+    char* buffer = malloc(1024);
+    buffer[0] = '\0';
+
+    strcat(buffer, "[");
+
+    for (int i = 0; i < list_size(lista); i++) {
+        strcat(buffer, list_get(lista, i));
+        if (i < list_size(lista) - 1)
+            strcat(buffer, ",");
+    }
+
+    strcat(buffer, "]");
+    return buffer;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*void modificar_tamanio(char* file, char* tag, uint32_t nuevo_tamanio) {
     char metadata_path[512];
     char bitmap [512] = "/home/utnso/storage/bitmap.bin";

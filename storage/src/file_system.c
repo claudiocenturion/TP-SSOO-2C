@@ -14,7 +14,6 @@ extern uint32_t BLOCK_SIZE;
 
 t_bitarray* bitmap; 
 
-
 int buscar_bloque_libre(void) {
     int max_bits = bitarray_get_max_bit(bitmap);
     for (int i = 0; i < max_bits; i++) {
