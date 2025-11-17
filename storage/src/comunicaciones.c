@@ -106,7 +106,7 @@ void* atender_cliente(void* args_ptr) {
         case TRUNCATE:
             inst = recibir_instruccion(*cliente_fd);
             if (inst == NULL) {
-                log_error(logger, "Error al recibir instrucción del Worker");
+                log_error(logger, "Error al recibir instruccion del Worker");
             }
             log_info(logger, "Instrucción recibida:");
             log_info(logger, " - instruccion: %s", inst->instruccion);
@@ -119,7 +119,7 @@ void* atender_cliente(void* args_ptr) {
         case WRITE:
             inst = recibir_instruccion(*cliente_fd);
             if (inst == NULL) {
-                log_error(logger, "Error al recibir instrucción del Worker");
+                log_error(logger, "Error al recibir instruccion del Worker");
                 break;
             }
         
@@ -131,7 +131,7 @@ void* atender_cliente(void* args_ptr) {
             //recibir nro de pagina del worker
             uint16_t nro_pagina;
             recv(*cliente_fd, &nro_pagina, sizeof(uint16_t), MSG_WAITALL);
-            log_info(logger, "Worker solicitó la página %d", nro_pagina);
+            log_info(logger, "Worker solicito la pagina %d", nro_pagina);
         
             //enviar bloque al worker
             enviar_bloque_a_worker(*cliente_fd, inst->file, inst->tag, nro_pagina, logger);

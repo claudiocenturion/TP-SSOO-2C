@@ -67,7 +67,7 @@ char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logic
     }
 
     int bloque_fisico = atoi(bloques[nro_bloque_logico]);
-    log_info(logger, "Leyendo bloque logico %d → físico %d", nro_bloque_logico, bloque_fisico);
+    log_info(logger, "Leyendo bloque logico %d fisico %d", nro_bloque_logico, bloque_fisico);
 
 
     char bloque_path[512];
@@ -111,8 +111,8 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
     }
 
     while (fgets(linea, sizeof(linea), archivo) != NULL) {
-        if (strncmp(linea, "BLOCKS=", 7) == 0) {
-            sprintf(linea, "BLOCKS=[%d]\n", tamanio);
+        if (strncmp(linea, "TAMANIO=", 8) == 0) {
+            sprintf(linea, "TAMANIO=%d\n", tamanio);
         }
         strcat(nuevo_contenido, linea); //se va concatenando cada linea del archivo en nuevo_contenido (en cada iteracion).
     }
