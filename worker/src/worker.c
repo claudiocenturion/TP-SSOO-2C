@@ -219,6 +219,7 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb, t_l
         enviar_instruccion(conexion_storage, token, 9);
         t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
         escribir_contenido_en_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->contenido);
+        
     } else if(strcmp(token->instruccion, "READ") == 0){
         uint32_t op_create = 10;
         enviar_instruccion(conexion_storage, token, 10);

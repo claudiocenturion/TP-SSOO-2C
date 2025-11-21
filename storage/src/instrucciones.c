@@ -163,7 +163,7 @@ void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag
     free(contenido);
 }
 
-char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) {
+/*char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) {
 
     char metadata_path[512];
     sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
@@ -212,7 +212,74 @@ char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) 
     list_destroy_and_destroy_elements(bloques, free);
 
     return contenido;
+}*/
+
+char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) {
+
+    char metadata_path[512];
+    sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
+
+    t_config* metadata = config_create(metadata_path);
+    if (!metadata) {
+        log_error(logger, "No se pudo abrir metadata de %s:%s", file, tag);
+        return NULL;
+    }
+
+    t_list* bloques = config_get_array_value(metadata, "BLOCKS");
+    int cant_bloques = list_size(bloques);
+
+    int bloque_fisico = -1;
+
+    if (nro_logico < cant_bloques) {
+        char* str = list_get(bloques, nro_logico);
+        bloque_fisico = atoi(str);
+    }
+
+    else {
+
+        bloque_fisico = buscar_bloque_libre();
+        if (bloque_fisico < 0) {
+            log_error(logger, "No hay bloques fisicos libres");
+            config_destroy(metadata);
+            return NULL;
+        }
+        bitarray_set_bit(bitmap, bloque_fisico);
+
+        char nuevo_bloque[16];
+        sprintf(nuevo_bloque, "%d", bloque_fisico);
+        list_add(bloques, strdup(nuevo_bloque));
+        config_set_value(metadata, "BLOCKS", generar_string_lista(bloques));
+        config_save(metadata);
+
+        inicializar_bloque_fisico(bloque_fisico);
+
+        char logical_path[512];
+        sprintf(logical_path, "%s/files/%s/%s/logical_blocks/%06d.dat", PUNTO_MONTAJE, file, tag, nro_logico);
+
+        char logical_carpeta[512];
+        sprintf(logical_carpeta, "%s/files/%s/%s/logical_blocks",  PUNTO_MONTAJE, file, tag);
+        mkdir(logical_carpeta, 0777);
+
+        char physical_path[512];
+        sprintf(physical_path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, bloque_fisico);
+
+        if (link(physical_path, logical_path) < 0) {
+            perror("Error creando hardlink bloque logicooooooooooo");
+        }
+
+        log_info(logger, "Nuevo bloque logico %d creado y linkeado al fisico %d", nro_logico, bloque_fisico);
+    }
+
+    // 📖 leer el bloque físico
+    char* contenido = leer_bloque_fisico(bloque_fisico);
+
+    config_destroy(metadata);
+    list_destroy_and_destroy_elements(bloques, free);
+
+    return contenido;
 }
+
+
 /*int obtener_bloque_fisico_libre() {
     int max_bits = bitarray_get_max_bit(bitmap);
 
@@ -246,8 +313,8 @@ char* leer_bloque_fisico(int nro_bloque) {
     FILE* f = fopen(path, "r");
     if (!f) return NULL;
 
-    char* buffer = malloc(4096);
-    fread(buffer, 4096, 1, f);
+    char* buffer = malloc(128);
+    fread(buffer, 128, 1, f);
 
     fclose(f);
     return buffer;
