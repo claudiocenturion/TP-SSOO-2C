@@ -128,13 +128,23 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, " - tag: %s", inst->tag);
             log_info(logger, " - direccion: %s", inst->direccion);
         
-            //recibir nro de pagina del worker
+            //recibir paginas en un while hasta que llegue un -1 (65535 como uint16_t)
             uint16_t nro_pagina;
-            recv(*cliente_fd, &nro_pagina, sizeof(uint16_t), MSG_WAITALL);
-            log_info(logger, "Worker solicito la pagina %d", nro_pagina);
-        
-            //enviar bloque al worker
-            enviar_bloque_a_worker(*cliente_fd, inst->file, inst->tag, nro_pagina, logger);
+            while (1) {
+                recv(*cliente_fd, &nro_pagina, sizeof(uint16_t), MSG_WAITALL);
+                
+                // 65535 (0xFFFF) es el valor que representa -1 cuando se lee como uint16_t
+                // de un int -1 en little endian
+                if (nro_pagina == 65535) {
+                    log_info(logger, "Worker indico fin de solicitudes de paginas");
+                    break;
+                }
+                
+                log_info(logger, "Worker solicito la pagina %d", nro_pagina);
+            
+                //enviar bloque al worker
+                enviar_bloque_a_worker(*cliente_fd, inst->file, inst->tag, nro_pagina, logger);
+            }
         
             break;
 

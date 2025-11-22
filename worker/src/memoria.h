@@ -34,5 +34,5 @@ t_list* llenar_tabla_de_paginas(t_list* tabla_de_paginas, uint16_t cantidad_pagi
 t_list* crear_tabla_de_paginas(void);
 int obtener_nro_pagina(uint16_t direccion_logica,uint32_t BLOCK_SIZE);
 void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido);
-
+char* leer_de_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, uint32_t cantidad);
 #endif

@@ -61,7 +61,7 @@ void* hilo_escucha_master(void* arg);
 void* hilo_ejecutor(void* arg);
 void ciclo_worker(int conexion_master, int conexion_storage, t_log* logger);
 void inicializar_configuracion(t_config* config_file);
-void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb, t_log* logger);
+void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_master, PCB* pcb, t_log* logger);
 
 void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage) {
     FILE* archivo = fopen(query_ejecutar->path_query, "r");
@@ -163,7 +163,7 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
 
         
 
-        ejecutar_instrucciones(token, conexion_storage, query_ejecutar, logger);
+        ejecutar_instrucciones(token, conexion_storage, conexion_master, query_ejecutar, logger);
 
         free(token);
 
@@ -191,7 +191,7 @@ t_tabla* buscar_tabla_de_paginas(uint16_t query_id){
     }
 }
 
-void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb, t_log* logger){
+void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_master, PCB* pcb, t_log* logger){
     if (!token || !token->instruccion) return;
 //printf("Ejecutando instrucción: %s\n", token->instruccion);
     if(strcmp(token->instruccion, "CREATE") == 0){
@@ -219,10 +219,18 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, PCB* pcb, t_l
         enviar_instruccion(conexion_storage, token, 9);
         t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
         escribir_contenido_en_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->contenido);
+        printf("Memoria interna: %s\n", memoria->memoria_interna);
         
     } else if(strcmp(token->instruccion, "READ") == 0){
         uint32_t op_create = 10;
         enviar_instruccion(conexion_storage, token, 10);
+        t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
+        char* contenido = leer_de_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->tamanio);
+        log_info(logger, COLOR_VERDE "Contenido leido: %s" COLOR_RESET, contenido);
+        //enviar_mensaje_write(contenido, conexion_master);
+        free(contenido);
+        
+        //printf("Memoria interna: %s\n", memoria->memoria_interna);
     } else if(strcmp(token->instruccion, "TAG") == 0){
         uint32_t op_create = 11;
         enviar_instruccion(conexion_storage, token, 11);

@@ -231,6 +231,12 @@ void* atender_cliente(void* args_ptr) {
 
                 
                 break;
+        case QUERY_READ:
+                //char* contenido = recibir_mensaje(*cliente_fd);
+                //log_info(logger, "Contenido leido: %s", contenido);
+
+                //free(contenido);
+                break;
         case -1:
             desconectar_modulo(handshake, *cliente_fd, logger);
             free(cliente_fd);
