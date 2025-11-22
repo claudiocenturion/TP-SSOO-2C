@@ -25,7 +25,10 @@ t_memoria* inicializar_memoria(uint32_t TAM_MEMORIA, uint32_t BLOCK_SIZE, t_log*
 }
 
 int obtener_nro_pagina(uint16_t direccion_logica,uint32_t BLOCK_SIZE){
-    return direccion_logica / BLOCK_SIZE;
+    int numero;
+    numero = direccion_logica / BLOCK_SIZE;
+    printf("Numero de pagina %d", numero);
+    return numero;
 }
 
 int obtener_desplazamiento(uint16_t direccion_logica,uint32_t BLOCK_SIZE){
@@ -76,7 +79,7 @@ t_list* llenar_tabla_de_paginas(t_list* tabla_de_paginas, uint16_t cantidad_pagi
     return tabla_de_paginas;
 }
 
-/*
+
 void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido) {
     int tamanio_contenido = strlen(contenido);
     int nro_pagina = obtener_nro_pagina(direccion_logica, TAM_BLOCK);
@@ -91,7 +94,7 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
             bytes_disponibles = bytes_restantes;
 
         t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
-
+        
         if (pagina == NULL || pagina->presencia == false) {
             printf("Page fault en pagina %d — solicitando bloque al Storage\n", nro_pagina);
 
@@ -124,8 +127,8 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
         nro_pagina++;
         desplazamiento = 0;
     }
-}*/
-
+}
+/*
 void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido)
 {
     int tamanio_contenido = strlen(contenido);
@@ -179,4 +182,4 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
             desplazamiento += bytes_disponibles;
         }
     }
-}
+}*/

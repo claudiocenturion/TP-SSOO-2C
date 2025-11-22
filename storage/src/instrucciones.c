@@ -96,7 +96,7 @@ char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logic
     return buffer;
 }
 
-void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
+/*void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
     char path[512];
     char linea[512];
     char linea2[512];
@@ -116,7 +116,7 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
         if (strncmp(linea, "TAMANIO=", 8) == 0) {
             sprintf(linea, "TAMANIO=%d\n", tamanio);
         }
-        strcat(nuevo_contenido, linea); //se va concatenando cada linea del archivo en nuevo_contenido (en cada iteracion).
+        strcat(nuevo_contenido, linea); //se va concatenando cada linea del archivo en nuevo_contenido (en cada iteracion)
     }
 
     fclose(archivo);
@@ -136,7 +136,117 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
     //}
 
     printf("Archivo actualizado correctamente\n");
+}*/
+
+
+void modificar_tamanio(char* file, char* tag, uint32_t tamanio_nuevo) {
+
+    // Validación básica: múltiplo del tamaño de bloque
+    if (tamanio_nuevo % BLOCK_SIZE != 0) {
+        log_error(logger, "TRUNCATE: tamanio %u no es multiplo de BLOCK_SIZE (%u)",tamanio_nuevo, BLOCK_SIZE);
+        return;
+    }
+
+    char metadata_path[512];
+    sprintf(metadata_path, "%s/files/%s/%s/metadata.config",
+            PUNTO_MONTAJE, file, tag);
+
+    t_config* meta = config_create(metadata_path);
+    if (!meta) {
+        log_error(logger, "TRUNCATE: no se pudo abrir metadata %s", metadata_path);
+        return;
+    }
+
+    // Tamaño actual
+    uint32_t tamanio_actual = (uint32_t) config_get_int_value(meta, "TAMANIO");
+
+    // Levantamos los bloques actuales a una lista
+    char** bloques_array = config_get_array_value(meta, "BLOCKS");
+    t_list* bloques = list_create();
+
+    if (bloques_array != NULL) {
+        for (int i = 0; bloques_array[i] != NULL; i++) {
+            list_add(bloques, strdup(bloques_array[i]));
+            free(bloques_array[i]);
+        }
+        free(bloques_array);
+    }
+
+    int cant_bloques_actual = list_size(bloques);
+    int cant_bloques_nueva = (tamanio_nuevo / BLOCK_SIZE);
+
+    char logical_dir[512];
+    sprintf(logical_dir, "%s/files/%s/%s/logical_blocks", PUNTO_MONTAJE, file, tag);
+    mkdir(logical_dir, 0777);   // por las dudas
+
+    // achicamos
+    if (cant_bloques_nueva < cant_bloques_actual) {
+        for (int i = cant_bloques_actual - 1; i >= cant_bloques_nueva; i--) { // va desde el ultimo bloque logico que sobra hacia atras 
+            char* str_bloque = list_remove(bloques, i);
+            int nro_fisico = atoi(str_bloque);
+
+            char logical_path[512];
+            sprintf(logical_path, "%s/%06d.dat", logical_dir, i);
+
+            if (unlink(logical_path) == 0) {
+                log_info(logger, "Hard link eliminado: %s (bloque logico %d -> fisico %d)", logical_path, i, nro_fisico);
+            }
+
+            // Si el bloque físico no es el 0, ver si queda sin referencias
+            if (nro_fisico != 0) {
+                char physical_path[512];
+                sprintf(physical_path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_fisico);
+
+                struct stat st;
+                if (stat(physical_path, &st) == 0) {
+                    // si solo queda el propio archivo físico (nlink == 1), ya no lo referencia ningun bloque logico
+                    if (st.st_nlink == 1) {
+                        bitarray_clean_bit(bitmap, nro_fisico);
+                        log_info(logger, "Bloque fisico liberado (por truncate): %d", nro_fisico);
+                    }
+                }
+            }
+
+            free(str_bloque);
+        }
+    }
+
+    if (cant_bloques_nueva > cant_bloques_actual) {
+        char physical0_path[512];
+        sprintf(physical0_path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, 0);
+
+        for (int i = cant_bloques_actual; i < cant_bloques_nueva; i++) {
+
+            list_add(bloques, strdup("0"));
+
+            char logical_path[512];
+            sprintf(logical_path, "%s/%06d.dat", logical_dir, i);
+
+            if (link(physical0_path, logical_path) < 0) {
+                perror("Error creando hardlink de bloque logico a bloque fisico 0");
+            } else {
+                log_info(logger, "TRUNCATE: bloque logico %d creado apuntando a fisico 0", i);
+            }
+        }
+    }
+
+    char tamanio_str[32];
+    sprintf(tamanio_str, "%u", tamanio_nuevo);
+    config_set_value(meta, "TAMANIO", tamanio_str);
+
+    char* bloques_str = generar_string_lista(bloques);
+    config_set_value(meta, "BLOCKS", bloques_str);
+
+    config_save(meta);
+
+    log_info(logger, "File Truncado %s:%s - Tamaño anterior: %u - Tamaño nuevo: %u", file, tag, tamanio_actual, tamanio_nuevo);
+
+    free(bloques_str);
+    list_destroy_and_destroy_elements(bloques, free);
+    config_destroy(meta);
 }
+
+
 void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag, uint16_t nro_logico, t_log* logger) 
 {
     log_info(logger, "Storage: solicitando el bloque logico %d", nro_logico);
@@ -163,57 +273,7 @@ void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag
     free(contenido);
 }
 
-/*char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) {
-
-    char metadata_path[512];
-    sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
-
-    t_config* metadata = config_create(metadata_path);
-    if (!metadata) {
-        log_error(logger, "No se pudo abrir metadata de %s:%s", file, tag);
-        return NULL;
-    }
-
-    t_list* bloques = config_get_array_value(metadata, "BLOCKS");
-    int cant_bloques = list_size(bloques);
-
-    int bloque_fisico = -1;
-
-    
-    if (nro_logico < cant_bloques) {
-        char* bloque2 = list_get(bloques, nro_logico);
-        bloque_fisico = atoi(bloque2);
-    }
-
-    else {
-        //bloque_fisico = obtener_bloque_fisico_libre();
-        bloque_fisico =buscar_bloque_libre();
-        if (bloque_fisico < 0) {
-            log_error(logger, "No hay bloques fisicos libres");
-            config_destroy(metadata);
-            return NULL;
-        }
-        bitarray_set_bit(bitmap, bloque_fisico);
-
-        char nuevo_bloque2[16];
-        sprintf(nuevo_bloque2, "%d", bloque_fisico);
-        list_add(bloques, strdup(nuevo_bloque2));
-
-        
-        config_set_value(metadata, "BLOCKS", generar_string_lista(bloques));
-        config_save(metadata);
-
-        inicializar_bloque_fisico(bloque_fisico);
-    }
-
-    char* contenido = leer_bloque_fisico(bloque_fisico);
-
-    config_destroy(metadata);
-    list_destroy_and_destroy_elements(bloques, free);
-
-    return contenido;
-}*/
-
+/*
 char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) {
 
     char metadata_path[512];
@@ -270,7 +330,95 @@ char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) 
         log_info(logger, "Nuevo bloque logico %d creado y linkeado al fisico %d", nro_logico, bloque_fisico);
     }
 
-    // 📖 leer el bloque físico
+    // leer el bloque fisico
+    char* contenido = leer_bloque_fisico(bloque_fisico);
+
+    config_destroy(metadata);
+    list_destroy_and_destroy_elements(bloques, free);
+
+    return contenido;
+}*/
+ 
+
+char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) {
+
+    char metadata_path[512];
+    sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
+
+    t_config* metadata = config_create(metadata_path);
+    if (!metadata) {
+        log_error(logger, "No se pudo abrir metadata de %s:%s", file, tag);
+        return NULL;
+    }
+
+    char** bloques_array = config_get_array_value(metadata, "BLOCKS");
+    t_list* bloques = list_create();
+    if (bloques_array != NULL) {
+        for (int i = 0; bloques_array[i] != NULL; i++) {
+            list_add(bloques, strdup(bloques_array[i])); // copiams los valores del array blocks en una lista
+            free(bloques_array[i]);
+        }
+        free(bloques_array);
+    }
+
+    int cant_bloques = list_size(bloques);
+
+    // Si el bloque logico no existe, es error (WRITE fuera de rango)
+    if (nro_logico >= cant_bloques) {
+        log_error(logger, "obtener_o_crear_bloque_logico: bloque logico %d fuera de rango (cant=%d)", nro_logico, cant_bloques);
+        list_destroy_and_destroy_elements(bloques, free);
+        config_destroy(metadata);
+        return NULL;
+    }
+
+    char* str = list_get(bloques, nro_logico);
+    int bloque_fisico = atoi(str);
+
+
+    if (bloque_fisico == 0) {
+        int nuevo_bloque = buscar_bloque_libre();
+        if (nuevo_bloque < 0) {
+            log_error(logger, "No hay bloques fisicos libres");
+            list_destroy_and_destroy_elements(bloques, free);
+            config_destroy(metadata);
+            return NULL;
+        }
+
+        bitarray_set_bit(bitmap, nuevo_bloque);
+
+        // actualiza metadata
+        char nuevo_str[16];
+        sprintf(nuevo_str, "%d", nuevo_bloque);
+
+        // Reemplazamos el string en la lista
+        char* viejo = list_replace(bloques, nro_logico, strdup(nuevo_str));
+        free(viejo);
+
+        char* blocks_str = generar_string_lista(bloques);
+        config_set_value(metadata, "BLOCKS", blocks_str);
+        config_save(metadata);
+        free(blocks_str);
+
+        // actualiza hardlink del bloque logico
+        char logical_path[512];
+        sprintf(logical_path, "%s/files/%s/%s/logical_blocks/%06d.dat", PUNTO_MONTAJE, file, tag, nro_logico);
+
+        // eliminamos link anterior (apuntaba a 0)
+        unlink(logical_path);
+
+        char physical_path[512];
+        sprintf(physical_path, "%s/physical_blocks/block%04d.dat",  PUNTO_MONTAJE, nuevo_bloque);
+
+        if (link(physical_path, logical_path) < 0) {
+            perror("Error creando hardlinkkkk");
+        }
+
+        log_info(logger, "Bloque logico %d de %s:%s se reasigna de fisico 0 a %d", nro_logico, file, tag, nuevo_bloque);
+
+        bloque_fisico = nuevo_bloque;
+    }
+
+
     char* contenido = leer_bloque_fisico(bloque_fisico);
 
     config_destroy(metadata);
