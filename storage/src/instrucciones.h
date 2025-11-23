@@ -20,4 +20,5 @@ int obtener_bloque_fisico_libre();
 void inicializar_bloque_fisico(int nro_bloque);
 char* leer_bloque_fisico(int nro_bloque);
 char* generar_string_lista(t_list* lista);
+void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* contenido, t_log* logger);
 #endif

@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <utils/cliente.h>
 #include "envios_querys.h"
+#include <utils/servidor.h>
 
 
 
@@ -48,7 +49,22 @@ int main(int argc, char* argv[]){
     log_info(logger,"Conexión al Master exitosa. IP: <%s>, Puerto: <%s>",IP_MASTER,PUERTO_MASTER);
     enviar_path_prioridad(conexion,archivo_query, prioridad, logger);
 
-    //while(1){}
+    while(1){
+        int cod_op = recibir_operacion(conexion);
+        if(cod_op == 0){
+            recibir_mensaje(conexion, logger);
+            //log_info(logger, "Contenido leido: %s", contenido);
+            //free(contenido);
+        }
+        if(cod_op == 25){
+            log_info(logger, "Query terminada");
+            break;
+        }
+        if(cod_op == -1){
+            log_error(logger, "Error al recibir operacion");
+            break;
+        }
+    }
 
     close(conexion);
     log_destroy(logger);

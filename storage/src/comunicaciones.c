@@ -189,6 +189,16 @@ void* atender_cliente(void* args_ptr) {
             desconectar_modulo(handshake, *cliente_fd, logger);
             free(cliente_fd);
             return NULL;
+
+        case ESCRIBIR_BLOQUE:
+            inst = recibir_instruccion(*cliente_fd);
+            if (inst == NULL) {
+                log_error(logger, "Error al recibir instrucción del Worker");
+            }
+            log_info(logger, "Instrucción recibida:");
+            log_info(logger, " - instruccion: %s", inst->instruccion);
+            log_info(logger, " - file: %s", inst->file);
+            log_info(logger, " - tag: %s", inst->tag);
             
         default:
             log_warning(logger, "Operación desconocida: %d", cod_op);

@@ -486,9 +486,15 @@ char* generar_string_lista(t_list* lista) {
 }
 
 
+void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* contenido, t_log* logger) {
+    char metadata_path[512];
+    sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
 
-
-
+    t_config* metadata = config_create(metadata_path);
+    if (!metadata) {
+        log_error(logger, "No se pudo abrir metadata de %s:%s", file, tag);
+        return;
+    }
 
 
 

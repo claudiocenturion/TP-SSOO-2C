@@ -177,6 +177,8 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
     uint32_t op = 10;
     send(conexion_master, &op, sizeof(uint32_t), 0);
     log_info(logger, COLOR_VERDE "Query %d finalizada correctamente" COLOR_RESET, query_ejecutar->id);
+    send(conexion_master, &query_ejecutar->id, sizeof(uint8_t), 0);
+    
 
     free(query_ejecutar->path_query);
     free(query_ejecutar);
@@ -228,9 +230,14 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         char* contenido = leer_de_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->tamanio);
         log_info(logger, COLOR_VERDE "Contenido leido: %s" COLOR_RESET, contenido);
         //enviar_mensaje_write(contenido, conexion_master);
+        int cod_op = 100;
+        t_paquete* paquete = crear_paquete(cod_op);
+
+        agregar_a_paquete(paquete, &(pcb->id), sizeof(uint32_t));
+        agregar_a_paquete(paquete, contenido, strlen(contenido));
+        enviar_paquete(paquete, conexion_master);
         free(contenido);
-        
-        //printf("Memoria interna: %s\n", memoria->memoria_interna);
+        free(paquete);
     } else if(strcmp(token->instruccion, "TAG") == 0){
         uint32_t op_create = 11;
         enviar_instruccion(conexion_storage, token, 11);

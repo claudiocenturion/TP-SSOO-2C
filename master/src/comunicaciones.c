@@ -157,6 +157,20 @@ void* atender_cliente(void* args_ptr) {
 
         case QUERY_FINISH:
                 log_warning(logger,"SE FINALIZO LA QUERY");
+                uint8_t query_id_finalizada = 0;
+                recv(*cliente_fd, &query_id_finalizada, sizeof(uint8_t), 0);
+                log_info(logger, "Query %d finalizada", query_id_finalizada);
+                for (int i = 0; i < list_size(lista_querys); i++) {
+                    PCB* query_aux = (PCB*) list_get(lista_querys, i);
+                    if (query_aux->id == query_id_finalizada) {
+                        query_aux->estado = EXIT;
+                        log_info(logger, "Query %d finalizada", query_aux->id);
+                        uint32_t cod_op_finish = 25;
+                        send(query_aux->fd_query, &cod_op_finish, sizeof(uint32_t), 0);
+                       // list_remove(lista_querys, i);
+                        break;
+                    }
+                }
                 //buscar worker que finalizo la query
                 worker* worker_terminado = NULL;
                 for (int i = 0; i < list_size(lista_workers); i++) {
@@ -198,6 +212,7 @@ void* atender_cliente(void* args_ptr) {
                             worker_terminado->id);
                 }
                 sem_post(&sem_replanificar);
+                
                 break;
         case QUERY_DESALOJADA:
                 PCB* query_desalojada = recibir_pcb(*cliente_fd);
@@ -227,15 +242,26 @@ void* atender_cliente(void* args_ptr) {
                 //pthread_mutex_unlock(&mutex_query);
                 //sem_post(&sem_aging);
                 sem_post(&sem_replanificar);
+                send(query_desalojada->fd_query, &query_desalojada->id, sizeof(uint8_t), 0);
                 log_info(logger, "Query %d desalojada y agregada a la cola de READY", query_desalojada->id);
 
                 
                 break;
         case QUERY_READ:
-                //char* contenido = recibir_mensaje(*cliente_fd);
-                //log_info(logger, "Contenido leido: %s", contenido);
-
-                //free(contenido);
+            lista = recibir_paquete(*cliente_fd);
+                
+            uint8_t query_id = *(uint8_t*) list_get(lista, 0);
+            char* contenido = list_get(lista, 1);
+            log_info(logger, "Contenido leido: %s", contenido);
+            //haceme una funcion para reenviar el contenido ala query segun su id
+            for (int i = 0; i < list_size(lista_querys); i++) {
+                PCB* query_aux = (PCB*) list_get(lista_querys, i);
+                if (query_aux->id == query_id) {
+                    enviar_mensaje(contenido, query_aux->fd_query);
+                    break;
+                }
+            }
+            
                 break;
         case -1:
             desconectar_modulo(handshake, *cliente_fd, logger);
