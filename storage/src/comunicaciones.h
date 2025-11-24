@@ -20,7 +20,8 @@ typedef enum{
     FLUSH=13,
     DELETE=14,
     END=15,
-    ESCRIBIR_BLOQUE=16,
+    PAGE_FAULT=16,
+    ESCRIBIR_BLOQUE=17,
 } Instrucciones;
 
 void registrar_modulo(int cliente_fd, int handshake, t_log* logger);

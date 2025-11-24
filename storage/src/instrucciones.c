@@ -496,7 +496,41 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
         return;
     }
 
+    // Ruta del bloque lógico
+    char logical_path[512];
+    sprintf(
+        logical_path,
+        "%s/files/%s/%s/logical_blocks/%06d.dat",
+        PUNTO_MONTAJE, file, tag, nro_logico
+    );
+
+    // Siempre escribir exactamente 128 bytes
+    
+    // Crear buffer de 128 bytes y rellenarlo con 0
+    char buffer[BLOCK_SIZE];
+    memset(buffer, 0, BLOCK_SIZE);
+
+    // Copiar contenido al inicio del bloque (hasta 128 bytes)
+    size_t len = strlen(contenido);
+    if (len > BLOCK_SIZE) len = BLOCK_SIZE;  // evitar overflow
+    memcpy(buffer, contenido, len);
+
+    // Abrir archivo en modo binario (IMPORTANTE)
+    FILE* bloque = fopen(logical_path, "wb");
+    if (!bloque) {
+        log_error(logger, "No se pudo abrir el bloque logico %s", logical_path);
+        return;
+    }
+
+    // Escribir SIEMPRE 128 bytes exactos
+    fwrite(buffer, 1, BLOCK_SIZE, bloque);
+    fclose(bloque);
+
+    log_info(logger, "Bloque logico %d escrito correctamente (%d bytes)", nro_logico, BLOCK_SIZE);
 }
+
+
+
 
 
 

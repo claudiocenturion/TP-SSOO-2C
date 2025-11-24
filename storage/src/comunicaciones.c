@@ -128,22 +128,24 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, " - tag: %s", inst->tag);
             log_info(logger, " - direccion: %s", inst->direccion);
         
-            //recibir paginas en un while hasta que llegue un -1 (65535 como uint16_t)
             uint16_t nro_pagina;
             while (1) {
                 recv(*cliente_fd, &nro_pagina, sizeof(uint16_t), MSG_WAITALL);
-                
-                // 65535 (0xFFFF) es el valor que representa -1 cuando se lee como uint16_t
-                // de un int -1 en little endian
+                if(nro_pagina != 65534 && nro_pagina != 65535){
+                    enviar_bloque_a_worker(*cliente_fd, inst->file, inst->tag, nro_pagina, logger);
+                }
                 if (nro_pagina == 65535) {
                     log_info(logger, "Worker indico fin de solicitudes de paginas");
                     break;
                 }
-                
+                if (nro_pagina == 65534) {
+                    recibir_pagina(*cliente_fd, logger);
+                }
+
                 log_info(logger, "Worker solicito la pagina %d", nro_pagina);
             
                 //enviar bloque al worker
-                enviar_bloque_a_worker(*cliente_fd, inst->file, inst->tag, nro_pagina, logger);
+                //enviar_bloque_a_worker(*cliente_fd, inst->file, inst->tag, nro_pagina, logger);
             }
         
             break;
@@ -190,16 +192,68 @@ void* atender_cliente(void* args_ptr) {
             free(cliente_fd);
             return NULL;
 
-        case ESCRIBIR_BLOQUE:
-            inst = recibir_instruccion(*cliente_fd);
-            if (inst == NULL) {
-                log_error(logger, "Error al recibir instrucción del Worker");
-            }
-            log_info(logger, "Instrucción recibida:");
-            log_info(logger, " - instruccion: %s", inst->instruccion);
-            log_info(logger, " - file: %s", inst->file);
-            log_info(logger, " - tag: %s", inst->tag);
+        case PAGE_FAULT:
+            lista = recibir_paquete(*cliente_fd);
+            int* file_len = list_get(lista, 0);
+            char* file = malloc(*file_len);
+            memcpy(file, list_get(lista, 1), *file_len);
+            int* tag_len = list_get(lista, 2);
+            char* tag = malloc(*tag_len);
+            memcpy(tag, list_get(lista, 3), *tag_len);
+            int nro_pag = *(int*)list_get(lista, 2);
+            log_info(logger, "el archivo es %s y el tag es %s y el nro de pagina es %d", file, tag, nro_pag);
+            //enviar_pagina_al_storage_desde_marco(*cliente_fd, file, tag, nro_marco);
+            enviar_bloque_a_worker(*cliente_fd,file,tag, nro_pag, logger);
+            break;
+
+            case ESCRIBIR_BLOQUE: {
+
+                lista = recibir_paquete(*cliente_fd);
             
+            
+                int* file_name_len_ptr = list_get(lista, 0);
+                int file_name_len = *file_name_len_ptr;
+            
+                char* file_name_recv = malloc(file_name_len + 1);
+                memcpy(file_name_recv, list_get(lista, 1), file_name_len);
+                file_name_recv[file_name_len] = '\0';
+            
+               
+                int* tag_len_ptr = list_get(lista, 2);
+                int tag_len = *tag_len_ptr;
+            
+                char* tag_recv = malloc(tag_len + 1);
+                memcpy(tag_recv, list_get(lista, 3), tag_len);
+                tag_recv[tag_len] = '\0';
+            
+                int* bloque_nro_ptr = list_get(lista, 4);
+                int bloque_nro = *bloque_nro_ptr;
+            
+                int* tam_bloque_ptr = list_get(lista, 5);
+                int tam_bloque = *tam_bloque_ptr;
+            
+                void* contenido_recv = malloc(tam_bloque);
+                memcpy(contenido_recv, list_get(lista, 6), tam_bloque);
+            
+                log_info(logger, 
+                    "[ESCRIBIR_BLOQUE] file=%s tag=%s bloque=%d tam=%d", 
+                    file_name_recv, tag_recv, bloque_nro, tam_bloque
+                );
+                printf("Contenido recibido: %.*s\n", tam_bloque, (char*)contenido_recv);
+
+                escribir_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger);
+
+                
+                // escribir_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, tam_bloque, logger);
+            
+            
+                free(file_name_recv);
+                free(tag_recv);
+                free(contenido_recv);
+                list_destroy_and_destroy_elements(lista, free);
+            
+                break;
+            }
         default:
             log_warning(logger, "Operación desconocida: %d", cod_op);
             break;

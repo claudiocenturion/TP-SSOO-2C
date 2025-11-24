@@ -225,7 +225,7 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         printf("Tabla de paginas actualizada para query %d\n", pcb->id);
         enviar_instruccion(conexion_storage, token, 8);
     } else if(strcmp(token->instruccion, "WRITE") == 0){
-        enviar_instruccion(conexion_storage, token, 9);
+        //enviar_instruccion(conexion_storage, token, 9);
         t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
         //t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         log_info(logger, "El file es : %s y el tag es: %s", token->file, token->tag);

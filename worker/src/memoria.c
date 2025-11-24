@@ -49,6 +49,7 @@ int algoritmo_clock(t_log* logger){
     return -1;
 }
 
+
 t_memoria* inicializar_memoria(uint32_t TAM_MEMORIA, uint32_t BLOCK_SIZE, t_log* logger) {
     //int CANT_MARCOS = TAM_MEMORIA / BLOCK_SIZE;
 
@@ -133,6 +134,48 @@ t_tabla* buscar_tabla_de_paginas_por_file_tag(char* file, char* tag){
 }
 
 
+void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int nro_pagina, void* contenido_pagina, uint32_t tam_bloque){
+        uint16_t op_enviar_pagina = 17;   
+        t_paquete* paquete = crear_paquete(op_enviar_pagina);
+
+        int len_file = strlen(file) + 1;
+        agregar_a_paquete(paquete, &len_file, sizeof(int));
+        agregar_a_paquete(paquete, file, len_file);
+
+        int len_tag = strlen(tag) + 1;
+        agregar_a_paquete(paquete, &len_tag, sizeof(int));
+        agregar_a_paquete(paquete, tag, len_tag);
+
+        agregar_a_paquete(paquete, &nro_pagina, sizeof(int));
+
+        agregar_a_paquete(paquete, &tam_bloque, sizeof(uint32_t));
+        agregar_a_paquete(paquete, contenido_pagina, tam_bloque);
+
+        enviar_paquete(paquete, conexion_storage);
+        eliminar_paquete(paquete);
+}
+
+void enviar_pagina_desde_marco(int conexion_storage,char* file, char* tag, int nro_pagina, int nro_marco){
+    //copia la pagina
+    void* dir_marco = memoria->memoria_interna + (nro_marco * TAM_BLOCK);
+    enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, dir_marco, TAM_BLOCK);
+}
+
+
+void pedir_pagina_al_storage(int conexion_storage, char* file, char* tag, int nro_pagina){
+    uint16_t op_pedir_pagina = 16;
+    t_paquete* paquete = crear_paquete(op_pedir_pagina);
+    int len_file = strlen(file) + 1;
+    int len_tag = strlen(tag) + 1;
+    agregar_a_paquete(paquete, &len_file, sizeof(int));
+    agregar_a_paquete(paquete, file, len_file);
+    agregar_a_paquete(paquete, &len_tag, sizeof(int));
+    agregar_a_paquete(paquete, tag, len_tag);
+    agregar_a_paquete(paquete, &nro_pagina, sizeof(int));
+    enviar_paquete(paquete, conexion_storage);
+    eliminar_paquete(paquete);
+}
+
 void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido, char* file, char* tag) {
     int tamanio_contenido = strlen(contenido);
     int nro_pagina = obtener_nro_pagina(direccion_logica, TAM_BLOCK);
@@ -153,12 +196,13 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
 
             //uint32_t op_page_fault = 9;
             //send(conexion_storage, &op_page_fault, sizeof(uint32_t), 0);
-            send(conexion_storage, &nro_pagina, sizeof(uint16_t), 0);
-
+            //send(conexion_storage, &nro_pagina, sizeof(uint16_t), 0);
+            pedir_pagina_al_storage(conexion_storage, file, tag, nro_pagina);
+            log_info(logger, "Pagina %d solicitada al Storage", nro_pagina);
            
             char buffer_bloque[TAM_BLOCK];
             recv(conexion_storage, buffer_bloque, TAM_BLOCK, MSG_WAITALL);
-
+            log_info(logger, "Pagina %d recibida del Storage", nro_pagina);
             int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
             log_info(logger, "Marco libre: %d", marco_libre);
             if(marco_libre == -1){
@@ -174,6 +218,7 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
                 t_pagina* pagina_a_limpiar = list_get(tabla_a_limpiar->tabla_de_paginas, nro_pagina_a_limpiar);
                 pagina_a_limpiar->presencia = false;
                 pagina_a_limpiar->nro_marco = -1;
+                enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre);
                 log_info(logger, "Pagina %d limpiada de la tabla de paginas", nro_pagina_a_limpiar);
 
                 log_info(logger, "Limpiando marco %d: %s %s, Pagina %d", marco_libre, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar);
@@ -224,8 +269,8 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
     }
     
     // Avisar al storage que no se solicitarán más páginas
-    uint16_t fin_solicitudes = 65535;
-    send(conexion_storage, &fin_solicitudes, sizeof(uint16_t), 0);
+    //uint16_t fin_solicitudes = 65535;
+    //send(conexion_storage, &fin_solicitudes, sizeof(uint16_t), 0);
 }
 
 
@@ -256,6 +301,7 @@ char* leer_de_memoria(
 
             char buffer_bloque[TAM_BLOCK];
             recv(conexion_storage, buffer_bloque, TAM_BLOCK, MSG_WAITALL);
+            log_info(logger, "Pagina %d recibida del Storage", nro_pagina);
 
             int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
             
