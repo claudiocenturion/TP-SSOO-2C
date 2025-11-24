@@ -18,7 +18,7 @@ void avanzar_puntero_clock(){
     puntero_clock= (puntero_clock + 1) % CANT_MARCOS;
 }
 
-int algoritmo_clock(t_log* logger){
+/*int algoritmo_clock(t_log* logger){
     int vueltas = 0;
     while(true){//priemra vuelta checqueo q esten en u=0 y m=0, sino hay les bajo el bit de uso y hago la segunda vuelta
         int marco_libre = puntero_clock;
@@ -46,6 +46,34 @@ int algoritmo_clock(t_log* logger){
             break;
         }
     }
+    return -1;
+}*/
+
+int algoritmo_clock(t_log* logger) {
+    while (true) {
+        int vueltas = 0;
+        while (vueltas < CANT_MARCOS) {
+            int marco = puntero_clock;
+            if (!tabla_de_marcos[marco].uso && !tabla_de_marcos[marco].modificado) {
+                return marco;
+            }
+            avanzar_puntero_clock();
+            vueltas++;
+        }
+
+        vueltas = 0;
+        while (vueltas < CANT_MARCOS) {
+            int marco = puntero_clock;
+            if (tabla_de_marcos[marco].uso) {
+                tabla_de_marcos[marco].uso = false;
+            } else if (!tabla_de_marcos[marco].uso && tabla_de_marcos[marco].modificado) {
+                return marco;
+            }
+            avanzar_puntero_clock();
+            vueltas++;
+        }
+    }
+
     return -1;
 }
 
