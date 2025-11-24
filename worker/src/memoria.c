@@ -2,7 +2,9 @@
 #include <string.h>
 extern int TAM_BLOCK;
 extern t_memoria* memoria;
-
+extern t_marco* tabla_de_marcos;
+extern int CANT_MARCOS;
+extern t_list* lista_de_tabla_de_paginas;
 #define COLOR_RESET   "\033[0m"
 #define COLOR_ROJO    "\033[1;31m"
 #define COLOR_VERDE   "\033[1;32m"
@@ -11,8 +13,44 @@ extern t_memoria* memoria;
 #define COLOR_MAGENTA "\033[1;35m"
 #define COLOR_CIAN    "\033[1;36m"
 
+int puntero_clock = 0;
+void avanzar_puntero_clock(){
+    puntero_clock= (puntero_clock + 1) % CANT_MARCOS;
+}
+
+int algoritmo_clock(t_log* logger){
+    int vueltas = 0;
+    while(true){//priemra vuelta checqueo q esten en u=0 y m=0, sino hay les bajo el bit de uso y hago la segunda vuelta
+        int marco_libre = puntero_clock;
+        if(tabla_de_marcos[puntero_clock].uso == false && tabla_de_marcos[puntero_clock].modificado == false){
+            return marco_libre;
+        }
+
+        tabla_de_marcos[puntero_clock].uso = false;
+        avanzar_puntero_clock();
+        vueltas++;
+        if(vueltas == CANT_MARCOS){
+            break;
+        }
+    }
+    
+    vueltas = 0;
+    while(true){//segunda vuelta chequeo u=0 y m=1
+        int marco_libre = puntero_clock;
+        if(tabla_de_marcos[puntero_clock].uso == false && tabla_de_marcos[puntero_clock].modificado == true){
+            return marco_libre;
+        }
+        avanzar_puntero_clock();
+        vueltas++;
+        if(vueltas == CANT_MARCOS){
+            break;
+        }
+    }
+    return -1;
+}
+
 t_memoria* inicializar_memoria(uint32_t TAM_MEMORIA, uint32_t BLOCK_SIZE, t_log* logger) {
-    int CANT_MARCOS = TAM_MEMORIA / BLOCK_SIZE;
+    //int CANT_MARCOS = TAM_MEMORIA / BLOCK_SIZE;
 
     int bytes_necesarios = ceil((double)CANT_MARCOS / 8.0);
 
@@ -41,7 +79,7 @@ int obtener_desplazamiento(uint16_t direccion_logica,uint32_t BLOCK_SIZE){
 }
 
 int buscar_marco_libre(t_bitarray* bitarray_memoria, t_log* logger){
-    for(int i = 0; i< bitarray_get_max_bit(bitarray_memoria); i++){
+    for(int i = 0; i< CANT_MARCOS; i++){
         if(bitarray_test_bit(bitarray_memoria, i) == 0){
             return i;
         }
@@ -84,8 +122,18 @@ t_list* llenar_tabla_de_paginas(t_list* tabla_de_paginas, uint16_t cantidad_pagi
     return tabla_de_paginas;
 }
 
+t_tabla* buscar_tabla_de_paginas_por_file_tag(char* file, char* tag){
+    for(int i = 0; i < list_size(lista_de_tabla_de_paginas); i++){
+        t_tabla* tabla_de_paginas = list_get(lista_de_tabla_de_paginas, i);
+        if(strcmp(tabla_de_paginas->file,file) == 0 && strcmp(tabla_de_paginas->tag,tag) == 0){
+            return tabla_de_paginas;
+        }
+    }
+    return NULL;
+}
 
-void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido) {
+
+void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido, char* file, char* tag) {
     int tamanio_contenido = strlen(contenido);
     int nro_pagina = obtener_nro_pagina(direccion_logica, TAM_BLOCK);
     int desplazamiento = obtener_desplazamiento(direccion_logica, TAM_BLOCK);
@@ -112,12 +160,54 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
             recv(conexion_storage, buffer_bloque, TAM_BLOCK, MSG_WAITALL);
 
             int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
-            
+            log_info(logger, "Marco libre: %d", marco_libre);
+            if(marco_libre == -1){
+                marco_libre = algoritmo_clock(logger);
+                t_marco* victima = &tabla_de_marcos[marco_libre];
+                //limpiar el marco libre
+                char* file_a_limpiar = victima->file;
+                char* tag_a_limpiar = victima->tag;
+                int nro_pagina_a_limpiar = victima->nro_pagina;
+                log_info(logger, "La pagina a limpiar es: %d", nro_pagina_a_limpiar);
+                t_tabla* tabla_a_limpiar = buscar_tabla_de_paginas_por_file_tag(file_a_limpiar, tag_a_limpiar);
+                log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_a_limpiar->file, tabla_a_limpiar->tag);
+                t_pagina* pagina_a_limpiar = list_get(tabla_a_limpiar->tabla_de_paginas, nro_pagina_a_limpiar);
+                pagina_a_limpiar->presencia = false;
+                pagina_a_limpiar->nro_marco = -1;
+                log_info(logger, "Pagina %d limpiada de la tabla de paginas", nro_pagina_a_limpiar);
+
+                log_info(logger, "Limpiando marco %d: %s %s, Pagina %d", marco_libre, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar);
+                free(victima->file);
+                free(victima->tag);
+                victima->file = NULL;
+                victima->tag = NULL;
+                victima->modificado = false;
+                victima->uso = false;
+                victima->nro_pagina = -1;
+                log_info(logger, "El Marco %d limpiado quedo con file: %s y tag: %s", marco_libre, victima->file, victima->tag);
+
+                //t_pagina* pagina_victima = buscar_pagina(lista_de_tabla_de_paginas, nro_pagina_a_limpiar);
+                //pagina_victima->presencia = false;
+                //pagina_victima->nro_marco = -1;
+
+                bitarray_clean_bit(memoria->bitarray_memoria, marco_libre);
+            }
+           // tabla_de_marcos[marco_libre].file = file;
+           // tabla_de_marcos[marco_libre].tag = tag;
+            tabla_de_marcos[marco_libre].nro_pagina = nro_pagina;
             memcpy(memoria->memoria_interna + marco_libre * TAM_BLOCK, buffer_bloque, TAM_BLOCK);
             bitarray_set_bit(memoria->bitarray_memoria, marco_libre);
 
             pagina->nro_marco = marco_libre;
             pagina->presencia = true;
+            
+            tabla_de_marcos[marco_libre].file = malloc(strlen(file) + 1);
+            strcpy(tabla_de_marcos[marco_libre].file, file);
+            tabla_de_marcos[marco_libre].tag = malloc(strlen(tag) + 1);
+            strcpy(tabla_de_marcos[marco_libre].tag, tag);
+            tabla_de_marcos[marco_libre].modificado = true;
+            tabla_de_marcos[marco_libre].uso = true;
+            printf(COLOR_VERDE "Marco %d: %s %s, Pagina %d\n" COLOR_RESET, marco_libre, tabla_de_marcos[marco_libre].file, tabla_de_marcos[marco_libre].tag, nro_pagina);
         }
         log_info(logger, COLOR_VERDE "Escribiendo contenido en pagina %d" COLOR_RESET, nro_pagina);
         // Escribir contenido
@@ -137,61 +227,7 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
     uint16_t fin_solicitudes = 65535;
     send(conexion_storage, &fin_solicitudes, sizeof(uint16_t), 0);
 }
-/*
-void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido)
-{
-    int tamanio_contenido = strlen(contenido);
 
-    int nro_pagina = obtener_nro_pagina(direccion_logica, TAM_BLOCK);
-    int desplazamiento = obtener_desplazamiento(direccion_logica, TAM_BLOCK);
-
-    int bytes_restantes = tamanio_contenido;
-    char* ptr = contenido;
-
-    while (bytes_restantes > 0) {
-
-        int bytes_disponibles = TAM_BLOCK - desplazamiento;
-        if (bytes_disponibles > bytes_restantes)
-            bytes_disponibles = bytes_restantes;
-
-        t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
-
-        if (pagina == NULL || pagina->presencia == false) {
-            printf("Page fault en pagina %d — solicitando bloque al Storage\n", nro_pagina);
-
-            send(conexion_storage, &nro_pagina, sizeof(uint16_t), 0);
-
-            char buffer_bloque[TAM_BLOCK];
-            recv(conexion_storage, buffer_bloque, TAM_BLOCK, MSG_WAITALL);
-
-            int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
-
-            memcpy(memoria->memoria_interna + marco_libre * TAM_BLOCK, buffer_bloque, TAM_BLOCK);
-
-            bitarray_set_bit(memoria->bitarray_memoria, marco_libre);
-
-            pagina->nro_marco = marco_libre;
-            pagina->presencia = true;
-        }
-
-        void* destino = memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK + desplazamiento;
-
-        memcpy(destino, ptr, bytes_disponibles);
-
-        pagina->modificado = true;
-        pagina->uso = true;
-
-        bytes_restantes -= bytes_disponibles;
-        ptr += bytes_disponibles;
-
-        if (desplazamiento + bytes_disponibles == TAM_BLOCK) {
-            nro_pagina++;
-            desplazamiento = 0;
-        } else {
-            desplazamiento += bytes_disponibles;
-        }
-    }
-}*/
 
 char* leer_de_memoria(
     t_log* logger,

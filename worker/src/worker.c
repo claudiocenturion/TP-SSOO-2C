@@ -24,6 +24,9 @@
 
 t_memoria* memoria;
 
+t_marco* tabla_de_marcos;
+
+
 t_list* lista_de_tabla_de_paginas;
 
 // Variables globales de configuración
@@ -193,15 +196,19 @@ t_tabla* buscar_tabla_de_paginas(uint16_t query_id){
     }
 }
 
+
+
 void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_master, PCB* pcb, t_log* logger){
     if (!token || !token->instruccion) return;
 //printf("Ejecutando instrucción: %s\n", token->instruccion);
     if(strcmp(token->instruccion, "CREATE") == 0){
         t_tabla *tabla_de_paginas = malloc(sizeof(t_tabla));
+        tabla_de_paginas->file = strdup(token->file);
+        tabla_de_paginas->tag = strdup(token->tag);
         tabla_de_paginas->query_id = pcb->id;
         tabla_de_paginas->tabla_de_paginas = list_create();
         list_add(lista_de_tabla_de_paginas, tabla_de_paginas);
-        printf("Tabla de paginas creada para query %d\n", pcb->id); 
+        printf("Tabla de paginas creada para query %d y file:%s tag:%s\n", pcb->id,token->file,token->tag); 
         uint32_t op_create = 7;
         //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
         enviar_instruccion(conexion_storage, token, 7);
@@ -220,7 +227,11 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
     } else if(strcmp(token->instruccion, "WRITE") == 0){
         enviar_instruccion(conexion_storage, token, 9);
         t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
-        escribir_contenido_en_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->contenido);
+        //t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        log_info(logger, "El file es : %s y el tag es: %s", token->file, token->tag);
+        log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_aux->file, tabla_aux->tag);
+        escribir_contenido_en_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->contenido, token->file, token->tag);
+        
         printf("Memoria interna: %s\n", memoria->memoria_interna);
         
     } else if(strcmp(token->instruccion, "READ") == 0){
@@ -387,6 +398,17 @@ int main(int argc, char* argv[]) {
     TAM_BLOCK = BLOCK_SIZE;
 
     CANT_MARCOS = TAM_MEMORIA / BLOCK_SIZE;
+    tabla_de_marcos = calloc(CANT_MARCOS, sizeof(t_marco));
+    for (int i = 0; i < CANT_MARCOS; i++) {
+        tabla_de_marcos[i].file = NULL;
+        tabla_de_marcos[i].tag = NULL;
+        tabla_de_marcos[i].uso = false;
+        tabla_de_marcos[i].modificado = false;
+    }
+    printf("Tabla de marcos inicializada\n");
+    for(int i = 0; i < CANT_MARCOS; i++){
+        printf("Marco %d: %s %s\n", i, tabla_de_marcos[i].file, tabla_de_marcos[i].tag);
+    }
 
     memoria = inicializar_memoria(TAM_MEMORIA, BLOCK_SIZE, logger);
 

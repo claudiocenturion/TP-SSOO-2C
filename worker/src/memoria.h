@@ -23,9 +23,19 @@ typedef struct {
 }t_memoria;
 
 typedef struct {
+    char* file;
+    char* tag;
     uint16_t query_id;
     t_list* tabla_de_paginas;
 }t_tabla;
+
+typedef struct {
+    char* file;
+    char* tag;
+    int16_t nro_pagina;
+    bool modificado;
+    bool uso;
+}t_marco;
 
 int buscar_marco_libre(t_bitarray* bitarray_memoria, t_log* logger);
 t_memoria* inicializar_memoria(uint32_t TAM_MEMORIA, uint32_t BLOCK_SIZE, t_log* logger);
@@ -33,6 +43,6 @@ t_pagina* buscar_pagina(t_list* tabla_de_paginas, uint16_t nro_pagina);
 t_list* llenar_tabla_de_paginas(t_list* tabla_de_paginas, uint16_t cantidad_paginas);
 t_list* crear_tabla_de_paginas(void);
 int obtener_nro_pagina(uint16_t direccion_logica,uint32_t BLOCK_SIZE);
-void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido);
+void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido, char* file, char* tag);
 char* leer_de_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, uint32_t cantidad);
 #endif

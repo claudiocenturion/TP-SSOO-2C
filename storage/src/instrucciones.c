@@ -496,7 +496,7 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
         return;
     }
 
-
+}
 
 
 
