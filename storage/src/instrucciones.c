@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <dirent.h>
+#include <commons/log.h>
+#include <errno.h>
 
 extern t_log* logger;
 extern char* PUNTO_MONTAJE;
@@ -238,7 +240,8 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio_nuevo) {
     config_set_value(meta, "BLOCKS", bloques_str);
 
     config_save(meta);
-
+    guardar_bitmap(PUNTO_MONTAJE, logger);
+    log_info(logger, "TRUNCATE: bitmap persistido en disco");
     log_info(logger, "File Truncado %s:%s - Tamaño anterior: %u - Tamaño nuevo: %u", file, tag, tamanio_actual, tamanio_nuevo);
 
     free(bloques_str);
@@ -386,6 +389,8 @@ char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) 
 
         bitarray_set_bit(bitmap, nuevo_bloque);
 
+        guardar_bitmap(PUNTO_MONTAJE, logger); 
+        log_info(logger, "WRITE: bloque físico %d asignado y bitmap persistido", nuevo_bloque);
         // actualiza metadata
         char nuevo_str[16];
         sprintf(nuevo_str, "%d", nuevo_bloque);
@@ -512,8 +517,10 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
 
     // Copiar contenido al inicio del bloque (hasta 128 bytes)
     size_t len = strlen(contenido);
+    printf("len: %zu\n", len);
     if (len > BLOCK_SIZE) len = BLOCK_SIZE;  // evitar overflow
-    memcpy(buffer, contenido, len);
+    //memcpy(buffer, contenido, len);
+    memcpy(buffer, contenido, BLOCK_SIZE);
 
     // Abrir archivo en modo binario (IMPORTANTE)
     FILE* bloque = fopen(logical_path, "wb");
@@ -631,3 +638,97 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
 
     printf("Metadata actualizada correctamente.\n");
 }*/
+
+void ejecutar_tag(char* origen_file, char* origen_tag, char* destino_file, char* destino_tag) {
+    char origen_path[512];
+    char destino_path[512];
+    char origen_meta[512];
+    char destino_meta[512];
+    char origen_logical[512];
+    char destino_logical[512];
+
+    // Rutas origen
+    sprintf(origen_path, "%s/files/%s/%s", PUNTO_MONTAJE, origen_file, origen_tag);
+    sprintf(origen_meta, "%s/metadata.config", origen_path);
+    sprintf(origen_logical, "%s/logical_blocks", origen_path);
+
+    // Rutas destino
+    sprintf(destino_path, "%s/files/%s/%s", PUNTO_MONTAJE, destino_file, destino_tag);
+
+    // 1. Validar que exista el origen y esté en READY
+    if (access(origen_meta, F_OK) != 0) {
+        log_error(logger, "TAG: origen %s:%s no existe", origen_file, origen_tag);
+        return;
+    }
+
+    t_config* meta_orig = config_create(origen_meta);
+    if (!meta_orig || strcmp(config_get_string_value(meta_orig, "ESTADO"), "WORK_IN_PROGRESS") != 0) {
+        log_error(logger, "TAG: origen %s:%s no está en estado WORK_IN_PROGRESS", origen_file, origen_tag);
+        if (meta_orig) config_destroy(meta_orig);
+        return;
+    }
+
+    // 2. Crear carpetas destino
+    char cmd[1024];
+    sprintf(cmd, "mkdir -p \"%s/logical_blocks\"", destino_path);
+    if (system(cmd) != 0) {
+        log_error(logger, "TAG: error creando directorios para %s:%s", destino_file, destino_tag);
+        config_destroy(meta_orig);
+        return;
+    }
+
+    // 3. Copiar metadata.config (con ESTADO=WORK_IN_PROGRESS)
+    sprintf(destino_meta, "%s/metadata.config", destino_path);
+    if (!config_save_in_file(meta_orig, destino_meta)) {
+        log_error(logger, "TAG: error copiando metadata a %s", destino_meta);
+        config_destroy(meta_orig);
+        return;
+    }
+
+    // 4. Copiar todos los hardlinks lógicos (000000.dat, 000001.dat, etc.)
+    DIR* dir = opendir(origen_logical);
+    if (!dir) {
+        log_error(logger, "TAG: no se pudo abrir logical_blocks del origen");
+        config_destroy(meta_orig);
+        return;
+    }
+
+    struct dirent* entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+            continue;
+
+        char src_link[512];
+        char dst_link[512];
+        sprintf(src_link, "%s/%s", origen_logical, entry->d_name);
+        sprintf(dst_link, "%s/logical_blocks/%s", destino_path, entry->d_name);
+
+        if (link(src_link, dst_link) != 0) {
+            log_error(logger, "TAG: error creando hardlink %s → %s: %s", src_link, dst_link, strerror(errno));
+            // seguir con los demás
+        } else {
+            log_info(logger, "TAG: hardlink copiado %s → %s:%s", entry->d_name, destino_file, destino_tag);
+        }
+    }
+    closedir(dir);
+    config_destroy(meta_orig);
+
+    log_info(logger, "TAG → %s:%s creado exitosamente a partir de %s:%s", 
+             destino_file, destino_tag, origen_file, origen_tag);
+}
+
+
+void commit_file_tag(char* file, char* tag) {
+    char path[512];
+    sprintf(path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
+    
+    t_config* cfg = config_create(path);
+    if (cfg && strcmp(config_get_string_value(cfg, "ESTADO"), "WORK_IN_PROGRESS") == 0) {
+        config_set_value(cfg, "ESTADO", "COMMITED");
+        config_save(cfg);
+        log_info(logger, "COMMIT → %s:%s pasado a estado COMMITED", file, tag);
+    } else {
+        log_warning(logger, "COMMIT fallido en %s:%s (no existe o no está WORK_IN_PROGRESS)", file, tag);
+    }
+    if (cfg) config_destroy(cfg);
+}

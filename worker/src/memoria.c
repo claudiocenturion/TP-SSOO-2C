@@ -185,8 +185,41 @@ void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int n
 
 void enviar_pagina_desde_marco(int conexion_storage,char* file, char* tag, int nro_pagina, int nro_marco){
     //copia la pagina
-    void* dir_marco = memoria->memoria_interna + (nro_marco * TAM_BLOCK);
-    enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, dir_marco, TAM_BLOCK);
+    //copia una pagina entera de la memoria interna al storage
+    char* pagina = malloc(TAM_BLOCK);
+    memcpy(pagina, memoria->memoria_interna + (nro_marco * TAM_BLOCK), TAM_BLOCK);
+    
+    // Mostrar contenido que se está enviando
+    printf(COLOR_CIAN "=== Enviando pagina %d (marco %d) de %s:%s ===\n" COLOR_RESET, nro_pagina, nro_marco, file, tag);
+    printf("Contenido (%d bytes):\n", TAM_BLOCK);
+    
+    // Mostrar como string (hasta el primer \0)
+    printf("Como string: \"%.*s\"\n", TAM_BLOCK, pagina);
+    
+    // Mostrar bytes en hexadecimal (primeros 64 bytes para no saturar)
+    printf("Primeros bytes (hex): ");
+    int bytes_a_mostrar = TAM_BLOCK < 64 ? TAM_BLOCK : 64;
+    for(int i = 0; i < bytes_a_mostrar; i++) {
+        printf("%02X ", (unsigned char)pagina[i]);
+        if((i + 1) % 16 == 0) printf("\n");
+    }
+    printf("\n");
+    
+    // Mostrar caracteres imprimibles
+    printf("Caracteres imprimibles: ");
+    for(int i = 0; i < bytes_a_mostrar; i++) {
+        if(pagina[i] >= 32 && pagina[i] < 127) {
+            printf("%c", pagina[i]);
+        } else {
+            printf(".");
+        }
+    }
+    printf("\n");
+    
+    enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, pagina, TAM_BLOCK);
+    free(pagina);
+    //void* dir_marco = memoria->memoria_interna + (nro_marco * TAM_BLOCK);
+    //enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, dir_marco, TAM_BLOCK);
 }
 
 
@@ -240,7 +273,7 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
                 char* file_a_limpiar = victima->file;
                 char* tag_a_limpiar = victima->tag;
                 int nro_pagina_a_limpiar = victima->nro_pagina;
-                log_info(logger, "La pagina a limpiar es: %d", nro_pagina_a_limpiar);
+                log_info(logger, "La pagina a limpiar es: %d de file: %s y tag: %s", nro_pagina_a_limpiar, file_a_limpiar, tag_a_limpiar);
                 t_tabla* tabla_a_limpiar = buscar_tabla_de_paginas_por_file_tag(file_a_limpiar, tag_a_limpiar);
                 log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_a_limpiar->file, tabla_a_limpiar->tag);
                 t_pagina* pagina_a_limpiar = list_get(tabla_a_limpiar->tabla_de_paginas, nro_pagina_a_limpiar);

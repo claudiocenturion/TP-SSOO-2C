@@ -22,4 +22,6 @@ char* leer_bloque_fisico(int nro_bloque);
 char* generar_string_lista(t_list* lista);
 void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* contenido, t_log* logger);
 void recibir_pagina(int socket_cliente, t_log* logger);
+void ejecutar_tag(char* origen_file, char* origen_tag, char* destino_file, char* destino_tag);
+void commit_file_tag(char* file, char* tag);
 #endif
