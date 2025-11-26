@@ -1,5 +1,6 @@
 #include "instrucciones.h"
 #include "file_system.h"
+#include "hash.h"
 #include <sys/stat.h>
 #include <unistd.h>
 #include <string.h>
@@ -13,7 +14,7 @@ extern t_log* logger;
 extern char* PUNTO_MONTAJE;
 extern uint32_t BLOCK_SIZE;
 //t_bitarray* bitmap; 
-#define PHYSICAL_PATH "/home/claudio/storage/physical_blocks"
+#define PHYSICAL_PATH "/home/utnso/storage/physical_blocks"
 
 // Crear un nuevo File:Tag
 void crear_file_tag(char* file, char* tag) {
@@ -97,49 +98,6 @@ char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logic
 
     return buffer;
 }
-
-/*void modificar_tamanio(char* file, char* tag, uint32_t tamanio){
-    char path[512];
-    char linea[512];
-    char linea2[512];
-    char directorio[512];
-    char nuevo_contenido[4096] = ""; // buffer para reescribir el archivo
-    sprintf(directorio, "/%s/%s", file, tag);
-    chdir(directorio);
-
-    sprintf(path, "%s/%s/metadata.config", file, tag);
-    FILE *archivo = fopen(path, "r");
-    if (!archivo) {
-        perror("Error al abrir metadata.config");
-        return;
-    }
-
-    while (fgets(linea, sizeof(linea), archivo) != NULL) {
-        if (strncmp(linea, "TAMANIO=", 8) == 0) {
-            sprintf(linea, "TAMANIO=%d\n", tamanio);
-        }
-        strcat(nuevo_contenido, linea); //se va concatenando cada linea del archivo en nuevo_contenido (en cada iteracion)
-    }
-
-    fclose(archivo);
-
-    archivo = fopen(path, "w");
-    if (!archivo) {
-        perror("Error al reabrir metadata.config");
-        return;
-    }
-
-    fputs(nuevo_contenido, archivo);
-    fclose(archivo);
-
-    //archivo = fopen(path, "r");
-    //while (fgets(linea, sizeof(linea), archivo) != NULL) {
-    //    printf("%s", linea);
-    //}
-
-    printf("Archivo actualizado correctamente\n");
-}*/
-
 
 void modificar_tamanio(char* file, char* tag, uint32_t tamanio_nuevo) {
 
@@ -538,29 +496,131 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
 
 
 
+void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer) {
+
+    char metadata_path[512];
+    sprintf(metadata_path, "%s/files/%s/%s/metadata.config",
+            PUNTO_MONTAJE, file, tag);
+
+    t_config* meta = config_create(metadata_path);
+    if (!meta) {
+        log_error(logger, "FLUSH: no se pudo abrir metadata %s", metadata_path);
+        return;
+    }
 
 
+    char* estado = config_get_string_value(meta, "ESTADO");
+    if (estado && strcmp(estado, "COMMITED") == 0) {
+        log_info(logger, "FLUSH: File:Tag %s:%s en estado COMMITED, no se persisten cambios", file, tag);
+        config_destroy(meta);
+        return;
+    }
 
 
+    char** bloques_array = config_get_array_value(meta, "BLOCKS");
+    t_list* bloques = list_create();
+
+    if (bloques_array != NULL) {
+        for (int i = 0; bloques_array[i] != NULL; i++) {
+            list_add(bloques, strdup(bloques_array[i]));
+            free(bloques_array[i]);
+        }
+        free(bloques_array);
+    }
+
+    int cant_bloques = list_size(bloques);
 
 
+    if (nro_logico >= cant_bloques) {
+        log_error(logger, "FLUSH: bloque logico %d fuera de rango para %s:%s (cant=%d)", nro_logico, file, tag, cant_bloques);
+        list_destroy_and_destroy_elements(bloques, free);
+        config_destroy(meta);
+        return;
+    }
 
+    char* str_bloque = list_get(bloques, nro_logico);
+    int bloque_fisico = atoi(str_bloque);
 
+    char physical_path[512];
+    sprintf(physical_path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, bloque_fisico);
 
+    struct stat st;
+    if (stat(physical_path, &st) < 0) {
+        perror("FLUSH: stat bloque fisico");
+        list_destroy_and_destroy_elements(bloques, free);
+        config_destroy(meta);
+        return;
+    }
 
+    // st.st_nlink incluye:
+    //   - 1 enlace por el archivo fisico
+    //   - 1 por cada bloque logico hardlinkeado
+    // Si st_nlink == 2 -> solo 1 bloque lógico lo referencia.
+    int puede_escribir_directo = (st.st_nlink <= 2);
 
+    if (puede_escribir_directo) {
+        FILE* f = fopen(physical_path, "r+");
+        if (!f) {
+            perror("FLUSH: fopen directo");
+        } else {
+            fwrite(buffer, 1, BLOCK_SIZE, f);
+            fclose(f);
+            log_info(logger, "FLUSH: %s:%s bloque logico %d escrito directamente en fisico %d", file, tag, nro_logico, bloque_fisico);
+        }
+    } else {
+        // hay varios bloques logicos usando este fisico copy on write
+        int nuevo_bloque = buscar_bloque_libre();
+        if (nuevo_bloque < 0) {
+            log_error(logger, "FLUSH: no hay bloques fisicos libres para COW en %s:%s", file, tag);
+            list_destroy_and_destroy_elements(bloques, free);
+            config_destroy(meta);
+            return;
+        }
 
+        bitarray_set_bit(bitmap, nuevo_bloque);
 
+        char nuevo_physical_path[512];
+        sprintf(nuevo_physical_path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nuevo_bloque);
 
+        FILE* f = fopen(nuevo_physical_path, "w");
+        if (!f) {
+            perror("FLUSH: fopen nuevo fisico");
+            bitarray_clean_bit(bitmap, nuevo_bloque);
+            list_destroy_and_destroy_elements(bloques, free);
+            config_destroy(meta);
+            return;
+        }
+        fwrite(buffer, 1, BLOCK_SIZE, f);
+        fclose(f);
 
+        // Actualizar el bloque logico -> nuevo fisico
+        char logical_path[512];
+        sprintf(logical_path, "%s/files/%s/%s/logical_blocks/%06d.dat", PUNTO_MONTAJE, file, tag, nro_logico);
 
+        // Deslinkear del fisico viejo
+        unlink(logical_path);
 
+        // Linkear al fisico nuevo
+        if (link(nuevo_physical_path, logical_path) < 0) {
+            perror("FLUSH: link COW");
+        }
 
+        char nuevo_str[16];
+        sprintf(nuevo_str, "%d", nuevo_bloque);
+        char* viejo = list_replace(bloques, nro_logico, strdup(nuevo_str));
+        free(viejo);
 
+        char* blocks_str = generar_string_lista(bloques);
+        config_set_value(meta, "BLOCKS", blocks_str);
+        config_save(meta);
+        free(blocks_str);
 
+        log_info(logger, "FLUSH: COW en %s:%s bloque logico %d, fisico %d -> %d", file, tag, nro_logico, bloque_fisico, nuevo_bloque);
+    }
 
-
-
+    list_destroy_and_destroy_elements(bloques, free);
+    config_destroy(meta);
+}
 
 
 /*void modificar_tamanio(char* file, char* tag, uint32_t nuevo_tamanio) {
@@ -717,7 +777,7 @@ void ejecutar_tag(char* origen_file, char* origen_tag, char* destino_file, char*
              destino_file, destino_tag, origen_file, origen_tag);
 }
 
-
+/*
 void commit_file_tag(char* file, char* tag) {
     char path[512];
     sprintf(path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
@@ -731,4 +791,109 @@ void commit_file_tag(char* file, char* tag) {
         log_warning(logger, "COMMIT fallido en %s:%s (no existe o no está WORK_IN_PROGRESS)", file, tag);
     }
     if (cfg) config_destroy(cfg);
+}*/
+void commit_file_tag(const char* file, const char* tag) {
+
+    char metadata_path[512];
+    sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
+
+    t_config* meta = config_create(metadata_path);
+    if (!meta) {
+        log_error(logger, "COMMIT: no se pudo abrir metadata %s", metadata_path);
+        return;
+    }
+
+    char* estado = config_get_string_value(meta, "ESTADO");
+    if (estado && strcmp(estado, "COMMITED") == 0) {
+        log_info(logger, "COMMIT: %s:%s ya estaba en estado COMMITED, no se realiza ninguna accion", file, tag);
+        config_destroy(meta);
+        return;
+    }
+
+    char** bloques_array = config_get_array_value(meta, "BLOCKS");
+    t_list* bloques = list_create();
+
+    if (bloques_array != NULL) {
+        for (int i = 0; bloques_array[i] != NULL; i++) {
+            list_add(bloques, strdup(bloques_array[i]));
+            free(bloques_array[i]);
+        }
+        free(bloques_array);
+    }
+
+    int cant_bloques = list_size(bloques);
+    log_info(logger, "COMMIT: %s:%s tiene %d bloques logicos", file, tag, cant_bloques);
+
+    // aca procesamos cada bloque logico
+    for (int i = 0; i < cant_bloques; i++) {
+
+        char* str_bloque = list_get(bloques, i);
+        int bloque_fisico_actual = atoi(str_bloque);
+
+        // Calcular hash del bloque físico actual
+        char* md5 = calcular_hash_bloque_fisico(bloque_fisico_actual);
+        if (!md5) {
+            log_error(logger, "COMMIT: no se pudo calcular hash del bloque fisico %d (%s:%s - logico %d)", bloque_fisico_actual, file, tag, i);
+            continue;
+        }
+
+        int bloque_existente = buscar_bloque_por_hash(md5);
+
+        if (bloque_existente >= 0 && bloque_existente != bloque_fisico_actual) {
+            // Ya existe otro bloque fisico con el MISMO contenido -> deduplicamos, reapuntamos y liberamos el actual si queda sin refs
+
+            char logical_path[512];
+            sprintf(logical_path, "%s/files/%s/%s/logical_blocks/%06d.dat", PUNTO_MONTAJE, file, tag, i);
+
+            // Deslinkeamos el logico del bloque fisico viejo
+            unlink(logical_path);
+
+            char nuevo_physical_path[512];
+            sprintf(nuevo_physical_path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, bloque_existente);
+
+            if (link(nuevo_physical_path, logical_path) < 0) {
+                perror("COMMIT: link al bloque fisico existente");
+            }
+
+            // Actualizar lista de BLOCKS
+            char nuevo_str[16];
+            sprintf(nuevo_str, "%d", bloque_existente);
+            char* viejo = list_replace(bloques, i, strdup(nuevo_str));
+            free(viejo);
+
+            // Ver si el bloque fisico viejo quedo sin referencias
+            char viejo_physical_path[512];
+            sprintf(viejo_physical_path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, bloque_fisico_actual);
+
+            struct stat st;
+            if (stat(viejo_physical_path, &st) == 0) {
+                // 1 link = solo el archivo fisico -> ningun logico lo usa
+                if (st.st_nlink == 1) {
+                    bitarray_clean_bit(bitmap, bloque_fisico_actual);
+                    log_info(logger, "COMMIT: bloque fisico %d liberado (deduplicado)", bloque_fisico_actual);
+                }
+            }
+
+            log_info(logger, "COMMIT: %s:%s bloque logico %d deduplicado -> fisico %d (antes %d)", file, tag, i, bloque_existente, bloque_fisico_actual);
+        } else {
+            // No hay otro bloque con el mismo hash (o el mismo es el primero):
+            // Registramos hash -> bloque_fisico_actual en el índice
+            registrar_hash_bloque(md5, bloque_fisico_actual);
+            log_info(logger, "COMMIT: %s:%s bloque logico %d registrado en hash index (fisico %d)", file, tag, i, bloque_fisico_actual);
+        }
+
+        free(md5);
+    }
+
+    config_set_value(meta, "ESTADO", "COMMITED");
+
+    char* blocks_str = generar_string_lista(bloques);
+    config_set_value(meta, "BLOCKS", blocks_str);
+    config_save(meta);
+
+    free(blocks_str);
+    list_destroy_and_destroy_elements(bloques, free);
+    config_destroy(meta);
+
+    log_info(logger, "COMMIT: %s:%s marcado como COMMITED", file, tag);
 }

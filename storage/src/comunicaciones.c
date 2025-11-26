@@ -188,12 +188,32 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, " - file: %s", inst->file);
             commit_file_tag(inst->file, inst->tag);
         break;
-        case FLUSH:
+        case FLUSH: {
             inst = recibir_instruccion(*cliente_fd);
             if (inst == NULL) {
                 log_error(logger, "Error al recibir instrucción del Worker");
+                break;
             }
-            log_info(logger, "Instrucción recibida:");
+            log_info(logger, "Instrucción recibida: FLUSH");
+            log_info(logger, " - file: %s", inst->file);
+            log_info(logger, " - tag: %s", inst->tag);
+
+            // Recibir nro de página
+            uint16_t nro_pagina;
+            recv(*cliente_fd, &nro_pagina, sizeof(uint16_t), MSG_WAITALL);
+
+            // Recibir contenido de la página
+            char* buffer = malloc(BLOCK_SIZE);
+            recv(*cliente_fd, buffer, BLOCK_SIZE, MSG_WAITALL);
+
+            log_info(logger, "FLUSH: Worker envia pagina %d de %s:%s para persistir", nro_pagina, inst->file, inst->tag);
+
+            flush_bloque_logico(inst->file, inst->tag, nro_pagina, buffer);
+
+            free(buffer);
+            free(inst);
+            break;
+    }
         case -1:
             desconectar_modulo(handshake, *cliente_fd, logger);
             free(cliente_fd);
@@ -248,7 +268,7 @@ void* atender_cliente(void* args_ptr) {
                 );
                 
                 // Mostrar bytes recibidos
-                printf("\033[1;36m=== Contenido recibido de memoria (bloque %d, %d bytes) ===\033[0m\n", bloque_nro, tam_bloque);
+                /*printf("\033[1;36m=== Contenido recibido de memoria (bloque %d, %d bytes) ===\033[0m\n", bloque_nro, tam_bloque);
                 printf("Como string: \"%.*s\"\n", tam_bloque, (char*)contenido_recv);
                 
                 // Mostrar bytes en hexadecimal
@@ -260,9 +280,9 @@ void* atender_cliente(void* args_ptr) {
                 }
                 if(bytes_a_mostrar < tam_bloque) printf("\n... (%d bytes más)\n", tam_bloque - bytes_a_mostrar);
                 else printf("\n");
-                
+                */
                 // Mostrar caracteres imprimibles
-                printf("Caracteres imprimibles: ");
+                /*printf("Caracteres imprimibles: ");
                 for(int i = 0; i < bytes_a_mostrar; i++) {
                     char c = ((char*)contenido_recv)[i];
                     if(c >= 32 && c < 127) {
@@ -272,7 +292,7 @@ void* atender_cliente(void* args_ptr) {
                     }
                 }
                 printf("\n");
-
+*/
                 escribir_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger);
 
                 
