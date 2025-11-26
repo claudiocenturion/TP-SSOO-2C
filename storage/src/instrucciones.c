@@ -496,7 +496,7 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
 
 
 
-void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer) {
+void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer, t_log* logger) {
 
     char metadata_path[512];
     sprintf(metadata_path, "%s/files/%s/%s/metadata.config",
@@ -722,8 +722,8 @@ void ejecutar_tag(char* origen_file, char* origen_tag, char* destino_file, char*
     }
 
     t_config* meta_orig = config_create(origen_meta);
-    if (!meta_orig || strcmp(config_get_string_value(meta_orig, "ESTADO"), "WORK_IN_PROGRESS") != 0) {
-        log_error(logger, "TAG: origen %s:%s no está en estado WORK_IN_PROGRESS", origen_file, origen_tag);
+    if (!meta_orig || strcmp(config_get_string_value(meta_orig, "ESTADO"), "WORK_IN_PROGRESS") == 0) {
+        log_error(logger, "TAG: origen %s:%s no está en estado COMMITED", origen_file, origen_tag);
         if (meta_orig) config_destroy(meta_orig);
         return;
     }
@@ -896,4 +896,147 @@ void commit_file_tag(const char* file, const char* tag) {
     config_destroy(meta);
 
     log_info(logger, "COMMIT: %s:%s marcado como COMMITED", file, tag);
+}
+
+void tag_file(const char* file_origen,
+    const char* tag_origen,
+    const char* file_destino,
+    const char* tag_destino)
+{
+char path_tag_origen[512];
+char path_tag_destino[512];
+
+// 1) Construir paths de origen y destino
+sprintf(path_tag_origen,  "%s/files/%s/%s", PUNTO_MONTAJE, file_origen,  tag_origen);
+sprintf(path_tag_destino, "%s/files/%s/%s", PUNTO_MONTAJE, file_destino, tag_destino);
+
+// Verificar que exista el tag origen
+struct stat st_origen;
+if (stat(path_tag_origen, &st_origen) < 0 || !S_ISDIR(st_origen.st_mode)) {
+log_error(logger, "TAG: Tag origen %s:%s no existe (%s)",
+        file_origen, tag_origen, path_tag_origen);
+return;
+}
+
+// 2) Crear carpeta del file destino si no existe
+char path_file_dest[512];
+sprintf(path_file_dest, "%s/files/%s", PUNTO_MONTAJE, file_destino);
+if (mkdir(path_file_dest, 0777) < 0 && errno != EEXIST) {
+perror("TAG: mkdir file_destino");
+return;
+}
+
+// 3) Crear carpeta del tag destino
+if (mkdir(path_tag_destino, 0777) < 0 && errno != EEXIST) {
+perror("TAG: mkdir tag_destino");
+return;
+}
+
+// 4) Leer metadata del tag origen
+char meta_origen_path[512];
+sprintf(meta_origen_path, "%s/metadata.config", path_tag_origen);
+
+t_config* meta_origen = config_create(meta_origen_path);
+if (!meta_origen) {
+log_error(logger, "TAG: no se pudo abrir metadata origen %s", meta_origen_path);
+return;
+}
+
+// Levantamos TAMANIO y BLOCKS del origen
+int tamanio = config_get_int_value(meta_origen, "TAMANIO");
+
+char** bloques_array = config_get_array_value(meta_origen, "BLOCKS");
+t_list* bloques = list_create();
+
+if (bloques_array != NULL) {
+for (int i = 0; bloques_array[i] != NULL; i++) {
+  list_add(bloques, strdup(bloques_array[i]));
+  free(bloques_array[i]);
+}
+free(bloques_array);
+}
+
+int cant_bloques = list_size(bloques);
+
+// 5) Crear metadata del tag destino
+char meta_destino_path[512];
+sprintf(meta_destino_path, "%s/metadata.config", path_tag_destino);
+
+// Creamos archivo vacío para que config_create no falle
+FILE* f_meta = fopen(meta_destino_path, "w");
+if (!f_meta) {
+perror("TAG: fopen metadata destino");
+list_destroy_and_destroy_elements(bloques, free);
+config_destroy(meta_origen);
+return;
+}
+fclose(f_meta);
+
+t_config* meta_destino = config_create(meta_destino_path);
+if (!meta_destino) {
+log_error(logger, "TAG: no se pudo crear metadata destino %s", meta_destino_path);
+list_destroy_and_destroy_elements(bloques, free);
+config_destroy(meta_origen);
+return;
+}
+
+// Setear TAMANIO
+char tamanio_str[32];
+sprintf(tamanio_str, "%d", tamanio);
+config_set_value(meta_destino, "TAMANIO", tamanio_str);
+
+// Setear BLOCKS igual que en origen
+char* blocks_str = generar_string_lista(bloques);
+config_set_value(meta_destino, "BLOCKS", blocks_str);
+
+// Setear ESTADO = WORK_IN_PROGRESS (por enunciado)
+config_set_value(meta_destino, "ESTADO", "WORK_IN_PROGRESS");
+
+config_save(meta_destino);
+
+free(blocks_str);
+
+// 6) Crear logical_blocks del destino como hardlinks a physical_blocks
+char logical_dir_dest[512];
+sprintf(logical_dir_dest, "%s/logical_blocks", path_tag_destino);
+if (mkdir(logical_dir_dest, 0777) < 0 && errno != EEXIST) {
+perror("TAG: mkdir logical_blocks destino");
+}
+
+for (int i = 0; i < cant_bloques; i++) {
+char* str_bloque = list_get(bloques, i);
+int nro_fisico   = atoi(str_bloque);
+
+char physical_path[512];
+sprintf(physical_path, "%s/physical_blocks/block%04d.dat",
+      PUNTO_MONTAJE, nro_fisico);
+
+char logical_path_dest[512];
+sprintf(logical_path_dest, "%s/%06d.dat", logical_dir_dest, i);
+
+// Creamos hardlink al mismo bloque físico
+if (link(physical_path, logical_path_dest) < 0) {
+  // Si ya existe, lo podemos relinkear
+  if (errno == EEXIST) {
+      unlink(logical_path_dest);
+      if (link(physical_path, logical_path_dest) < 0) {
+          perror("TAG: link logical_blocks destino");
+      }
+  } else {
+      perror("TAG: link logical_blocks destino");
+  }
+} else {
+  log_info(logger,
+           "TAG: %s:%s bloque logico %d apunta al fisico %d (destino %s:%s)",
+           file_origen, tag_origen, i, nro_fisico, file_destino, tag_destino);
+}
+}
+
+log_info(logger,
+   "TAG: creado %s:%s a partir de %s:%s",
+   file_destino, tag_destino, file_origen, tag_origen);
+
+list_destroy_and_destroy_elements(bloques, free);
+config_destroy(meta_origen);
+config_destroy(meta_destino);
 }

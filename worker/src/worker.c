@@ -215,7 +215,7 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         printf("Instrucción enviada: %s\n", token->instruccion);
     } else if(strcmp(token->instruccion, "TRUNCATE") == 0){
         uint32_t op_create = 8;
-        t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
+        t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         llenar_tabla_de_paginas(tabla_aux->tabla_de_paginas, token->tamanio/TAM_BLOCK);
         //mostra la tabla de paginas
         for(int i = 0; i < list_size(tabla_aux->tabla_de_paginas); i++){
@@ -226,8 +226,9 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         enviar_instruccion(conexion_storage, token, 8);
     } else if(strcmp(token->instruccion, "WRITE") == 0){
         //enviar_instruccion(conexion_storage, token, 9);
-        t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
-        //t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        //t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
+        t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        log_info(logger, "La tabla tiene direcccion %p", tabla_aux);
         log_info(logger, "El file es : %s y el tag es: %s", token->file, token->tag);
         log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_aux->file, tabla_aux->tag);
         escribir_contenido_en_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->contenido, token->file, token->tag);
@@ -238,7 +239,7 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         uint32_t op_create = 10;
         enviar_instruccion(conexion_storage, token, 10);
         t_tabla* tabla_aux = buscar_tabla_de_paginas(pcb->id);
-        char* contenido = leer_de_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->tamanio);
+        char* contenido = leer_de_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->tamanio, token->file, token->tag);
         log_info(logger, COLOR_VERDE "Contenido leido: %s" COLOR_RESET, contenido);
         //enviar_mensaje_write(contenido, conexion_master);
         int cod_op = 100;
@@ -250,8 +251,59 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         free(contenido);
         free(paquete);
     } else if(strcmp(token->instruccion, "TAG") == 0){
+        t_tabla* tabla_origen = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        if(tabla_origen == NULL){
+            log_error(logger, "Tabla de paginas no encontrada");
+            return;
+        }
+        
+        log_info(logger, " - file_destino: %s", token->file_tag_destino);
+        char* file_destino_aux = strdup(token->file_tag_destino);
+        //separame el file_destino_aux en file y tag
+        char* file_destino = strtok(file_destino_aux, ":");
+        char* tag_destino = strtok(NULL, ":");
+        log_info(logger, " - file: %s", file_destino);
+        log_info(logger, " - tag: %s", tag_destino);
+        t_tabla* tabla_destino = duplicar_tabla_de_paginas(tabla_origen);
+        tabla_destino->file = strdup(file_destino);
+        tabla_destino->tag = strdup(tag_destino);
+        //printea toda la tabla de pagina destino, dame el nro de pagina y el nro de marco
+        for(int i = 0; i < list_size(tabla_destino->tabla_de_paginas); i++){
+            t_pagina* pagina = list_get(tabla_destino->tabla_de_paginas, i);
+            log_info(logger, "Pagina %d: %d", pagina->nro_pagina, pagina->nro_marco);
+            printf("Pagina %d: %d\n", pagina->nro_pagina, pagina->nro_marco);
+        }
+        //list_add(lista_de_tabla_de_paginas, tabla_destino);
         uint32_t op_create = 11;
         enviar_instruccion(conexion_storage, token, 11);
+    }
+    else if(strcmp(token->instruccion, "COMMIT") == 0){
+        uint32_t op_create = 12;
+        enviar_instruccion(conexion_storage, token, 12);
+    }
+    else if(strcmp(token->instruccion, "FLUSH") == 0){
+        t_tabla* tabla_auxx = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_auxx->file, tabla_auxx->tag);
+        if(tabla_auxx == NULL){
+            log_error(logger, "Tabla de paginas no encontrada");
+            return;
+        }
+        for(int i = 0; i < list_size(tabla_auxx->tabla_de_paginas); i++){
+            t_pagina* pagina = list_get(tabla_auxx->tabla_de_paginas, i);
+            
+            if(pagina->modificado == true){
+                memcpy(memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK);
+                enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK);
+               log_info(logger,COLOR_MAGENTA "Haciendo flush de la pagina %d" COLOR_RESET, pagina->nro_pagina); 
+               pagina->modificado = false;
+            }
+        }
+        uint32_t op_create = 13;
+        //enviar_instruccion(conexion_storage, token, 13);
+    }
+    else if(strcmp(token->instruccion, "DELETE") == 0){
+        uint32_t op_create = 14;
+        //enviar_instruccion(conexion_storage, token, 14);
     }
 }
 

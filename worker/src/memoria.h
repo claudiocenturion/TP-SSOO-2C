@@ -44,5 +44,8 @@ t_list* llenar_tabla_de_paginas(t_list* tabla_de_paginas, uint16_t cantidad_pagi
 t_list* crear_tabla_de_paginas(void);
 int obtener_nro_pagina(uint16_t direccion_logica,uint32_t BLOCK_SIZE);
 void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido, char* file, char* tag);
-char* leer_de_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, uint32_t cantidad);
+char* leer_de_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, uint32_t cantidad, char* file, char* tag);
+t_tabla* buscar_tabla_de_paginas_por_file_tag(char* file, char* tag);
+t_tabla* duplicar_tabla_de_paginas(t_tabla* tabla_origen);
+void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int nro_pagina, void* contenido_pagina, uint32_t tam_bloque);
 #endif

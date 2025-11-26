@@ -160,23 +160,27 @@ void* atender_cliente(void* args_ptr) {
         break;
         
         case TAG:
-            inst = recibir_instruccion(*cliente_fd);
-            if (inst == NULL) {
-                log_error(logger, "Error al recibir instrucción del Worker");
-            }
-            log_info(logger, "Instrucción recibida:");
-            log_info(logger, " - instruccion: %s", inst->instruccion);
-            log_info(logger, " - file_tag: %s", inst->file_tag);
-            log_info(logger, " - tag: %s", inst->tag);
-            log_info(logger, " - file: %s", inst->file);
-            log_info(logger, " - tag: %s", inst->file_tag_destino);
-            //separame file y tag destino
-            char* file_destino = strtok(inst->file_tag_destino, ":");
-            char* tag_destino = strtok(NULL, ":");
-            log_info(logger, " - file: %s", file_destino);
-            log_info(logger, " - tag: %s", tag_destino);
-            ejecutar_tag(inst->file, inst->tag, file_destino, tag_destino);
+    inst = recibir_instruccion(*cliente_fd);
+    if (inst == NULL) {
+        log_error(logger, "Error al recibir instrucción del Worker (TAG)");
         break;
+    }
+
+    log_info(logger, "Instrucción recibida:");
+    log_info(logger, " - instruccion: %s", inst->instruccion);
+    log_info(logger, " - file_origen: %s", inst->file);
+    log_info(logger, " - tag_origen: %s", inst->tag);
+    log_info(logger, " - file_destino: %s", inst->file_tag_destino);
+    char* file_destino = strtok(inst->file_tag_destino, ":");
+    char* tag_destino = strtok(NULL, ":");
+
+    tag_file(inst->file,        // file_origen
+             inst->tag,         // tag_origen
+             file_destino,// file_destino
+             tag_destino);// tag_destino
+
+    free(inst);
+    break;
         case COMMIT:
             inst = recibir_instruccion(*cliente_fd);
             if (inst == NULL) {
@@ -208,7 +212,7 @@ void* atender_cliente(void* args_ptr) {
 
             log_info(logger, "FLUSH: Worker envia pagina %d de %s:%s para persistir", nro_pagina, inst->file, inst->tag);
 
-            flush_bloque_logico(inst->file, inst->tag, nro_pagina, buffer);
+            flush_bloque_logico(inst->file, inst->tag, nro_pagina, buffer, logger);
 
             free(buffer);
             free(inst);
@@ -293,7 +297,8 @@ void* atender_cliente(void* args_ptr) {
                 }
                 printf("\n");
 */
-                escribir_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger);
+                //escribir_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger);
+                flush_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger);
 
                 
                 // escribir_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, tam_bloque, logger);

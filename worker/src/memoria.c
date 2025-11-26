@@ -249,8 +249,12 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
         int bytes_disponibles = TAM_BLOCK - desplazamiento;
         if (bytes_disponibles > bytes_restantes)
             bytes_disponibles = bytes_restantes;
-
+        log_info(logger, COLOR_AMARILLO "DEBUG: Nro de pagina: %d" COLOR_RESET, nro_pagina);
         t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
+        if(pagina == NULL){
+            log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina);
+        }
+        log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d: %d" COLOR_RESET, nro_pagina, pagina->nro_marco);
         
         if (pagina == NULL || pagina->presencia == false) {
             log_info(logger,COLOR_ROJO "Page fault en pagina %d — solicitando bloque al Storage" COLOR_RESET, nro_pagina);
@@ -300,13 +304,17 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
             }
            // tabla_de_marcos[marco_libre].file = file;
            // tabla_de_marcos[marco_libre].tag = tag;
+           log_info(logger, COLOR_AMARILLO "DEBUG: Marco libre: %d" COLOR_RESET, marco_libre);
             tabla_de_marcos[marco_libre].nro_pagina = nro_pagina;
+            log_info(logger, COLOR_AMARILLO "DEBUG 2 : Marco libre: %d" COLOR_RESET, marco_libre);
             memcpy(memoria->memoria_interna + marco_libre * TAM_BLOCK, buffer_bloque, TAM_BLOCK);
             bitarray_set_bit(memoria->bitarray_memoria, marco_libre);
-
+            log_info(logger, COLOR_AMARILLO "DEBUG 3 : Marco libre: %d" COLOR_RESET, marco_libre);
+            log_info(logger, COLOR_AMARILLO "LO QUE ROMPE ES ACA: %d" COLOR_RESET, pagina->nro_marco);
             pagina->nro_marco = marco_libre;
+            log_info(logger, COLOR_AMARILLO "DEBUG 3.5 : Marco libre: %d" COLOR_RESET, marco_libre);
             pagina->presencia = true;
-            
+            log_info(logger, COLOR_AMARILLO "DEBUG 4 : Marco libre: %d" COLOR_RESET, marco_libre);
             tabla_de_marcos[marco_libre].file = malloc(strlen(file) + 1);
             strcpy(tabla_de_marcos[marco_libre].file, file);
             tabla_de_marcos[marco_libre].tag = malloc(strlen(tag) + 1);
@@ -340,7 +348,9 @@ char* leer_de_memoria(
     int conexion_storage,
     t_list* tabla_de_paginas,
     uint32_t direccion_logica,
-    uint32_t cantidad) {
+    uint32_t cantidad,
+    char* file,
+    char* tag) {
     char* resultado = malloc(cantidad + 1);
     char* write_ptr = resultado;
 
@@ -353,31 +363,77 @@ char* leer_de_memoria(
         if (bytes_disponibles > bytes_restantes)
             bytes_disponibles = bytes_restantes;
 
+        log_info(logger, COLOR_AMARILLO "DEBUG READ: Nro de pagina: %d" COLOR_RESET, nro_pagina);
         t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
-        
-        if (pagina == NULL || pagina->presencia == false) {
-            log_info(logger, COLOR_ROJO "Page fault en pagina %d — solicitando bloque al Storage" COLOR_RESET, nro_pagina);
+        if(pagina == NULL){
+            log_info(logger, COLOR_AMARILLO "DEBUG READ: Pagina %d no encontrada, creandola" COLOR_RESET, nro_pagina);
+            pagina = malloc(sizeof(t_pagina));
+            pagina->nro_pagina = nro_pagina;
+            pagina->nro_marco = -1;
+            pagina->presencia = false;
+            pagina->modificado = false;
+            pagina->uso = false;
+            list_add(tabla_de_paginas, pagina);
+        }
 
-            send(conexion_storage, &nro_pagina, sizeof(uint16_t), 0);
+        if (pagina->presencia == false) {
+            log_info(logger, COLOR_ROJO "Page fault en pagina %d — solicitando bloque al Storage (READ)" COLOR_RESET, nro_pagina);
+
+            pedir_pagina_al_storage(conexion_storage, file, tag, nro_pagina);
+            log_info(logger, "Pagina %d solicitada al Storage (READ)", nro_pagina);
 
             char buffer_bloque[TAM_BLOCK];
             recv(conexion_storage, buffer_bloque, TAM_BLOCK, MSG_WAITALL);
-            log_info(logger, "Pagina %d recibida del Storage", nro_pagina);
+            log_info(logger, "Pagina %d recibida del Storage (READ)", nro_pagina);
 
             int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
-            
+            log_info(logger, "Marco libre (READ): %d", marco_libre);
+            if(marco_libre == -1){
+                marco_libre = algoritmo_clock(logger);
+                t_marco* victima = &tabla_de_marcos[marco_libre];
+                // limpiar el marco libre
+                char* file_a_limpiar = victima->file;
+                char* tag_a_limpiar = victima->tag;
+                int nro_pagina_a_limpiar = victima->nro_pagina;
+                log_info(logger, "La pagina a limpiar (READ) es: %d de file: %s y tag: %s", nro_pagina_a_limpiar, file_a_limpiar, tag_a_limpiar);
+                t_tabla* tabla_a_limpiar = buscar_tabla_de_paginas_por_file_tag(file_a_limpiar, tag_a_limpiar);
+                log_info(logger, "Tabla de paginas encontrada (READ): %s %s", tabla_a_limpiar->file, tabla_a_limpiar->tag);
+                t_pagina* pagina_a_limpiar = list_get(tabla_a_limpiar->tabla_de_paginas, nro_pagina_a_limpiar);
+                pagina_a_limpiar->presencia = false;
+                pagina_a_limpiar->nro_marco = -1;
+                if(victima->modificado){
+                    enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre);
+                    log_info(logger, "Pagina %d limpiada de la tabla de paginas (READ)", nro_pagina_a_limpiar);
+                }
+
+                log_info(logger, "Limpiando marco (READ) %d: %s %s, Pagina %d", marco_libre, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar);
+                free(victima->file);
+                free(victima->tag);
+                victima->file = NULL;
+                victima->tag = NULL;
+                victima->modificado = false;
+                victima->uso = false;
+                victima->nro_pagina = -1;
+                log_info(logger, "El Marco %d limpiado (READ) quedo con file: %s y tag: %s", marco_libre, victima->file, victima->tag);
+
+                bitarray_clean_bit(memoria->bitarray_memoria, marco_libre);
+            }
+
+            log_info(logger, COLOR_AMARILLO "DEBUG READ: Marco libre: %d" COLOR_RESET, marco_libre);
+            tabla_de_marcos[marco_libre].nro_pagina = nro_pagina;
             memcpy(memoria->memoria_interna + marco_libre * TAM_BLOCK, buffer_bloque, TAM_BLOCK);
             bitarray_set_bit(memoria->bitarray_memoria, marco_libre);
 
-            if (pagina == NULL) {
-                pagina = malloc(sizeof(t_pagina));
-                pagina->nro_pagina = nro_pagina;
-                pagina->modificado = false;
-                list_add(tabla_de_paginas, pagina);
-            }
-
             pagina->nro_marco = marco_libre;
             pagina->presencia = true;
+
+            tabla_de_marcos[marco_libre].file = malloc(strlen(file) + 1);
+            strcpy(tabla_de_marcos[marco_libre].file, file);
+            tabla_de_marcos[marco_libre].tag = malloc(strlen(tag) + 1);
+            strcpy(tabla_de_marcos[marco_libre].tag, tag);
+            tabla_de_marcos[marco_libre].modificado = false; // lectura, no modificamos
+            tabla_de_marcos[marco_libre].uso = true;
+            printf(COLOR_VERDE "Marco %d (READ): %s %s, Pagina %d\n" COLOR_RESET, marco_libre, tabla_de_marcos[marco_libre].file, tabla_de_marcos[marco_libre].tag, nro_pagina);
         }
 
         // Leer contenido desde memoria
@@ -394,4 +450,24 @@ char* leer_de_memoria(
 
     resultado[cantidad] = '\0';
     return resultado;
+}
+
+t_tabla* duplicar_tabla_de_paginas(t_tabla* tabla_origen){
+    t_tabla* tabla_destino = malloc(sizeof(t_tabla));
+    tabla_destino->file = strdup(tabla_origen->file);
+    tabla_destino->tag = strdup(tabla_origen->tag);
+    tabla_destino->query_id = tabla_origen->query_id;
+    tabla_destino->tabla_de_paginas = list_create();
+    list_add(lista_de_tabla_de_paginas, tabla_destino);
+    for(int i = 0; i < list_size(tabla_origen->tabla_de_paginas); i++){
+        t_pagina* pagina = list_get(tabla_origen->tabla_de_paginas, i);
+        t_pagina* pagina_destino = malloc(sizeof(t_pagina));
+        pagina_destino->nro_pagina = pagina->nro_pagina;
+        pagina_destino->nro_marco = pagina->nro_marco;
+        pagina_destino->presencia = pagina->presencia;
+        pagina_destino->modificado = pagina->modificado;
+        pagina_destino->uso = pagina->uso;
+        list_add(tabla_destino->tabla_de_paginas, pagina_destino);
+    }
+    return tabla_destino;
 }
