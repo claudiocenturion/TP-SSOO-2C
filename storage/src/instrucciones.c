@@ -10,6 +10,14 @@
 #include <commons/log.h>
 #include <errno.h>
 
+#define COLOR_RESET   "\033[0m"
+#define COLOR_ROJO    "\033[1;31m"
+#define COLOR_VERDE   "\033[1;32m"
+#define COLOR_AMARILLO "\033[1;33m"
+#define COLOR_AZUL    "\033[1;34m"
+#define COLOR_MAGENTA "\033[1;35m"
+#define COLOR_CIAN    "\033[1;36m"
+
 extern t_log* logger;
 extern char* PUNTO_MONTAJE;
 extern uint32_t BLOCK_SIZE;
@@ -570,6 +578,7 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
     } else {
         // hay varios bloques logicos usando este fisico copy on write
         int nuevo_bloque = buscar_bloque_libre();
+        log_info(logger, COLOR_MAGENTA "FLUSH: nuevo bloque fisico %d" COLOR_RESET, nuevo_bloque);
         if (nuevo_bloque < 0) {
             log_error(logger, "FLUSH: no hay bloques fisicos libres para COW en %s:%s", file, tag);
             list_destroy_and_destroy_elements(bloques, free);
@@ -607,10 +616,13 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
 
         char nuevo_str[16];
         sprintf(nuevo_str, "%d", nuevo_bloque);
+        log_info(logger, COLOR_VERDE "FLUSH: nuevo str %s" COLOR_RESET, nuevo_str);
         char* viejo = list_replace(bloques, nro_logico, strdup(nuevo_str));
+        log_info(logger, COLOR_VERDE "FLUSH: viejo %s" COLOR_RESET, viejo);
         free(viejo);
 
         char* blocks_str = generar_string_lista(bloques);
+        log_info(logger, COLOR_VERDE "FLUSH: blocks_str %s" COLOR_RESET, blocks_str);
         config_set_value(meta, "BLOCKS", blocks_str);
         config_save(meta);
         free(blocks_str);

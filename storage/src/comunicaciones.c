@@ -231,7 +231,7 @@ void* atender_cliente(void* args_ptr) {
             int* tag_len = list_get(lista, 2);
             char* tag = malloc(*tag_len);
             memcpy(tag, list_get(lista, 3), *tag_len);
-            int nro_pag = *(int*)list_get(lista, 2);
+            int nro_pag = *(int*)list_get(lista, 4);
             log_info(logger, "el archivo es %s y el tag es %s y el nro de pagina es %d", file, tag, nro_pag);
             //enviar_pagina_al_storage_desde_marco(*cliente_fd, file, tag, nro_marco);
             enviar_bloque_a_worker(*cliente_fd,file,tag, nro_pag, logger);
