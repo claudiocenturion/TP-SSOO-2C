@@ -315,7 +315,7 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
     }
     else if(strcmp(token->instruccion, "DELETE") == 0){
         uint32_t op_create = 14;
-        //enviar_instruccion(conexion_storage, token, 14);
+        enviar_instruccion(conexion_storage, token, 14);
     }
 }
 

@@ -239,57 +239,59 @@ void* atender_cliente(void* args_ptr) {
 
         case ESCRIBIR_BLOQUE: {
 
-                lista = recibir_paquete(*cliente_fd);
-            
-            
-                int* file_name_len_ptr = list_get(lista, 0);
-                int file_name_len = *file_name_len_ptr;
-            
-                char* file_name_recv = malloc(file_name_len + 1);
-                memcpy(file_name_recv, list_get(lista, 1), file_name_len);
-                file_name_recv[file_name_len] = '\0';
-            
+            lista = recibir_paquete(*cliente_fd);
+            int* file_name_len_ptr = list_get(lista, 0);
+            int file_name_len = *file_name_len_ptr;
+            char* file_name_recv = malloc(file_name_len + 1);
+            memcpy(file_name_recv, list_get(lista, 1), file_name_len);
+            file_name_recv[file_name_len] = '\0';
                
-                int* tag_len_ptr = list_get(lista, 2);
-                int tag_len = *tag_len_ptr;
+            int* tag_len_ptr = list_get(lista, 2);
+            int tag_len = *tag_len_ptr;
             
-                char* tag_recv = malloc(tag_len + 1);
-                memcpy(tag_recv, list_get(lista, 3), tag_len);
-                tag_recv[tag_len] = '\0';
+            char* tag_recv = malloc(tag_len + 1);
+            memcpy(tag_recv, list_get(lista, 3), tag_len);
+            tag_recv[tag_len] = '\0';
             
-                int* bloque_nro_ptr = list_get(lista, 4);
-                int bloque_nro = *bloque_nro_ptr;
+            int* bloque_nro_ptr = list_get(lista, 4);
+            int bloque_nro = *bloque_nro_ptr;
+            int* tam_bloque_ptr = list_get(lista, 5);
+            int tam_bloque = *tam_bloque_ptr;
             
-                int* tam_bloque_ptr = list_get(lista, 5);
-                int tam_bloque = *tam_bloque_ptr;
-            
-                void* contenido_recv = malloc(tam_bloque);
-                uint8_t operacion = *(uint8_t*)list_get(lista, 7);
+            void* contenido_recv = malloc(tam_bloque);
+            uint8_t operacion = *(uint8_t*)list_get(lista, 7);
 
-                memcpy(contenido_recv, list_get(lista, 6), tam_bloque);
+            memcpy(contenido_recv, list_get(lista, 6), tam_bloque);
             
-                log_info(logger, 
-                    "[ESCRIBIR_BLOQUE] file=%s tag=%s bloque=%d tam=%d", 
-                    file_name_recv, tag_recv, bloque_nro, tam_bloque
-                );
-                
-                
-                printf("\n");
+            log_info(logger,"[ESCRIBIR_BLOQUE] file=%s tag=%s bloque=%d tam=%d",file_name_recv, tag_recv, bloque_nro, tam_bloque);
+            printf("\n");
+            flush_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger, operacion);
 
-                //escribir_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger);
-                flush_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger, operacion);
-
-                
-                // escribir_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, tam_bloque, logger);
+            free(file_name_recv);
+            free(tag_recv);
+            free(contenido_recv);
+            list_destroy_and_destroy_elements(lista, free);
             
-            
-                free(file_name_recv);
-                free(tag_recv);
-                free(contenido_recv);
-                list_destroy_and_destroy_elements(lista, free);
-            
-                break;
+            break;
             }
+
+        case DELETE:
+                inst = recibir_instruccion(*cliente_fd);
+                if (inst == NULL) {
+                    log_error(logger, "Error al recibir instrucción del Worker (DELETE)");
+                    break;
+                }
+
+                log_info(logger, "Instrucción recibida:");
+                log_info(logger, " - instruccion: %s", inst->instruccion);
+                log_info(logger, " - file: %s", inst->file);
+                log_info(logger, " - tag: %s", inst->tag);
+
+                delete_file_tag(inst->file, inst->tag);
+
+                free(inst);
+            break;
+
         default:
             log_warning(logger, "Operación desconocida: %d", cod_op);
             break;

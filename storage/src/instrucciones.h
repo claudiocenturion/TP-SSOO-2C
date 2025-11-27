@@ -26,4 +26,5 @@ void ejecutar_tag(char* origen_file, char* origen_tag, char* destino_file, char*
 void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer, t_log* logger, uint8_t operacion);
 void commit_file_tag(const char* file, const char* tag);
 void tag_file(const char* file_origen, const char* tag_origen, const char* file_destino, const char* tag_destino);
+void delete_file_tag(const char* file, const char* tag);
 #endif
