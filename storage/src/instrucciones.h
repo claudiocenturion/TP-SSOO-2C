@@ -23,7 +23,7 @@ char* generar_string_lista(t_list* lista);
 void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* contenido, t_log* logger);
 void recibir_pagina(int socket_cliente, t_log* logger);
 void ejecutar_tag(char* origen_file, char* origen_tag, char* destino_file, char* destino_tag);
-void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer, t_log* logger);
+void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer, t_log* logger, uint8_t operacion);
 void commit_file_tag(const char* file, const char* tag);
 void tag_file(const char* file_origen, const char* tag_origen, const char* file_destino, const char* tag_destino);
 #endif

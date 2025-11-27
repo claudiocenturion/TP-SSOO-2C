@@ -212,7 +212,7 @@ void* atender_cliente(void* args_ptr) {
 
             log_info(logger, "FLUSH: Worker envia pagina %d de %s:%s para persistir", nro_pagina, inst->file, inst->tag);
 
-            flush_bloque_logico(inst->file, inst->tag, nro_pagina, buffer, logger);
+           // flush_bloque_logico(inst->file, inst->tag, nro_pagina, buffer, logger, 66);
 
             free(buffer);
             free(inst);
@@ -237,7 +237,7 @@ void* atender_cliente(void* args_ptr) {
             enviar_bloque_a_worker(*cliente_fd,file,tag, nro_pag, logger);
             break;
 
-            case ESCRIBIR_BLOQUE: {
+        case ESCRIBIR_BLOQUE: {
 
                 lista = recibir_paquete(*cliente_fd);
             
@@ -264,6 +264,8 @@ void* atender_cliente(void* args_ptr) {
                 int tam_bloque = *tam_bloque_ptr;
             
                 void* contenido_recv = malloc(tam_bloque);
+                uint8_t operacion = *(uint8_t*)list_get(lista, 7);
+
                 memcpy(contenido_recv, list_get(lista, 6), tam_bloque);
             
                 log_info(logger, 
@@ -271,34 +273,11 @@ void* atender_cliente(void* args_ptr) {
                     file_name_recv, tag_recv, bloque_nro, tam_bloque
                 );
                 
-                // Mostrar bytes recibidos
-                /*printf("\033[1;36m=== Contenido recibido de memoria (bloque %d, %d bytes) ===\033[0m\n", bloque_nro, tam_bloque);
-                printf("Como string: \"%.*s\"\n", tam_bloque, (char*)contenido_recv);
                 
-                // Mostrar bytes en hexadecimal
-                printf("Bytes (hex): ");
-                int bytes_a_mostrar = tam_bloque < 128 ? tam_bloque : 128;
-                for(int i = 0; i < bytes_a_mostrar; i++) {
-                    printf("%02X ", (unsigned char)((char*)contenido_recv)[i]);
-                    if((i + 1) % 16 == 0) printf("\n");
-                }
-                if(bytes_a_mostrar < tam_bloque) printf("\n... (%d bytes más)\n", tam_bloque - bytes_a_mostrar);
-                else printf("\n");
-                */
-                // Mostrar caracteres imprimibles
-                /*printf("Caracteres imprimibles: ");
-                for(int i = 0; i < bytes_a_mostrar; i++) {
-                    char c = ((char*)contenido_recv)[i];
-                    if(c >= 32 && c < 127) {
-                        printf("%c", c);
-                    } else {
-                        printf(".");
-                    }
-                }
                 printf("\n");
-*/
+
                 //escribir_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger);
-                flush_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger);
+                flush_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger, operacion);
 
                 
                 // escribir_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, tam_bloque, logger);

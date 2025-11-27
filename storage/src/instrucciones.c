@@ -14,7 +14,7 @@ extern t_log* logger;
 extern char* PUNTO_MONTAJE;
 extern uint32_t BLOCK_SIZE;
 //t_bitarray* bitmap; 
-#define PHYSICAL_PATH "/home/utnso/storage/physical_blocks"
+#define PHYSICAL_PATH "/home/claudio/storage/physical_blocks"
 
 // Crear un nuevo File:Tag
 void crear_file_tag(char* file, char* tag) {
@@ -56,7 +56,7 @@ void crear_file_tag(char* file, char* tag) {
 char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logico, t_log* logger) {
 
     char metadata_path[512];
-    sprintf(metadata_path, "/home/utnso/storage/files/%s/%s/metadata.config", file, tag);
+    sprintf(metadata_path, "/home/claudio/storage/files/%s/%s/metadata.config", file, tag);
 
     t_config* meta = config_create(metadata_path);
     if (!meta) {
@@ -496,7 +496,7 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
 
 
 
-void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer, t_log* logger) {
+void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer, t_log* logger, uint8_t operacion) {
 
     char metadata_path[512];
     sprintf(metadata_path, "%s/files/%s/%s/metadata.config",
@@ -508,14 +508,14 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
         return;
     }
 
-
+    if(operacion != 91){
     char* estado = config_get_string_value(meta, "ESTADO");
-    if (estado && strcmp(estado, "COMMITED") == 0) {
-        log_info(logger, "FLUSH: File:Tag %s:%s en estado COMMITED, no se persisten cambios", file, tag);
-        config_destroy(meta);
-        return;
+        if (estado && strcmp(estado, "COMMITED") != 0) {
+            log_info(logger, "FLUSH: File:Tag %s:%s en estado WORK_IN_PROGRESS, no se persisten cambios", file, tag);
+            config_destroy(meta);
+            return;
+        }
     }
-
 
     char** bloques_array = config_get_array_value(meta, "BLOCKS");
     t_list* bloques = list_create();
@@ -621,6 +621,7 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
     list_destroy_and_destroy_elements(bloques, free);
     config_destroy(meta);
 }
+
 
 
 /*void modificar_tamanio(char* file, char* tag, uint32_t nuevo_tamanio) {

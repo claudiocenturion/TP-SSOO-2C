@@ -194,6 +194,7 @@ t_tabla* buscar_tabla_de_paginas(uint16_t query_id){
             return tabla_de_paginas;
         }
     }
+    return NULL;
 }
 
 
@@ -220,7 +221,7 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         //mostra la tabla de paginas
         for(int i = 0; i < list_size(tabla_aux->tabla_de_paginas); i++){
             t_pagina* pagina = list_get(tabla_aux->tabla_de_paginas, i);
-            printf("Pagina %d: %d\n", pagina->nro_pagina, pagina->nro_marco);
+            printf("Pagina %d: %d\n bit uso: %d bit modificado: %d\n bit presencia: %d\n ", pagina->nro_pagina, pagina->nro_marco, pagina->uso, pagina->modificado, pagina->presencia);
         }
         printf("Tabla de paginas actualizada para query %d\n", pcb->id);
         enviar_instruccion(conexion_storage, token, 8);
@@ -246,7 +247,7 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         t_paquete* paquete = crear_paquete(cod_op);
 
         agregar_a_paquete(paquete, &(pcb->id), sizeof(uint32_t));
-        agregar_a_paquete(paquete, contenido, strlen(contenido));
+        agregar_a_paquete(paquete, contenido, strlen(contenido)+1);
         enviar_paquete(paquete, conexion_master);
         free(contenido);
         free(paquete);
@@ -284,16 +285,27 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
     else if(strcmp(token->instruccion, "FLUSH") == 0){
         t_tabla* tabla_auxx = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_auxx->file, tabla_auxx->tag);
+        //mostra la direccion de la tabla de paginas
+        log_info(logger, "Direccion de la tabla de paginas: %p", tabla_auxx);
         if(tabla_auxx == NULL){
             log_error(logger, "Tabla de paginas no encontrada");
             return;
         }
         for(int i = 0; i < list_size(tabla_auxx->tabla_de_paginas); i++){
             t_pagina* pagina = list_get(tabla_auxx->tabla_de_paginas, i);
-            
+            if(pagina == NULL){
+                log_error(logger, "Pagina no encontrada");
+                return;
+            }
+            log_info(logger, "Pagina %d", pagina->nro_pagina);
+            //loguea el bit modificado de la pagina
+            log_info(logger, "Bit modificado de la pagina %d: %d", pagina->nro_pagina, pagina->modificado);
             if(pagina->modificado == true){
-                memcpy(memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK);
-                enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK);
+               // memcpy(memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK);
+                //loguea el contenido pero antes guardalo en una variable
+                log_info(logger,"DEBUG");
+                uint8_t operacion = 66;
+                enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK, operacion);
                log_info(logger,COLOR_MAGENTA "Haciendo flush de la pagina %d" COLOR_RESET, pagina->nro_pagina); 
                pagina->modificado = false;
             }

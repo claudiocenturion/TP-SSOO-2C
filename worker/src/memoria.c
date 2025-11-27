@@ -162,7 +162,7 @@ t_tabla* buscar_tabla_de_paginas_por_file_tag(char* file, char* tag){
 }
 
 
-void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int nro_pagina, void* contenido_pagina, uint32_t tam_bloque){
+void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int nro_pagina, void* contenido_pagina, uint32_t tam_bloque, uint8_t operacion){
         uint16_t op_enviar_pagina = 17;   
         t_paquete* paquete = crear_paquete(op_enviar_pagina);
 
@@ -178,6 +178,8 @@ void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int n
 
         agregar_a_paquete(paquete, &tam_bloque, sizeof(uint32_t));
         agregar_a_paquete(paquete, contenido_pagina, tam_bloque);
+        //lo que sea
+        agregar_a_paquete(paquete, &operacion, sizeof(uint8_t));
 
         enviar_paquete(paquete, conexion_storage);
         eliminar_paquete(paquete);
@@ -191,32 +193,8 @@ void enviar_pagina_desde_marco(int conexion_storage,char* file, char* tag, int n
     
     // Mostrar contenido que se está enviando
     printf(COLOR_CIAN "=== Enviando pagina %d (marco %d) de %s:%s ===\n" COLOR_RESET, nro_pagina, nro_marco, file, tag);
-    printf("Contenido (%d bytes):\n", TAM_BLOCK);
-    
-    // Mostrar como string (hasta el primer \0)
-    printf("Como string: \"%.*s\"\n", TAM_BLOCK, pagina);
-    
-    // Mostrar bytes en hexadecimal (primeros 64 bytes para no saturar)
-    printf("Primeros bytes (hex): ");
-    int bytes_a_mostrar = TAM_BLOCK < 64 ? TAM_BLOCK : 64;
-    for(int i = 0; i < bytes_a_mostrar; i++) {
-        printf("%02X ", (unsigned char)pagina[i]);
-        if((i + 1) % 16 == 0) printf("\n");
-    }
-    printf("\n");
-    
-    // Mostrar caracteres imprimibles
-    printf("Caracteres imprimibles: ");
-    for(int i = 0; i < bytes_a_mostrar; i++) {
-        if(pagina[i] >= 32 && pagina[i] < 127) {
-            printf("%c", pagina[i]);
-        } else {
-            printf(".");
-        }
-    }
-    printf("\n");
-    
-    enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, pagina, TAM_BLOCK);
+    uint8_t operacion = 91;
+    enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, pagina, TAM_BLOCK, operacion);
     free(pagina);
     //void* dir_marco = memoria->memoria_interna + (nro_marco * TAM_BLOCK);
     //enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, dir_marco, TAM_BLOCK);
@@ -283,6 +261,7 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
                 t_pagina* pagina_a_limpiar = list_get(tabla_a_limpiar->tabla_de_paginas, nro_pagina_a_limpiar);
                 pagina_a_limpiar->presencia = false;
                 pagina_a_limpiar->nro_marco = -1;
+                pagina_a_limpiar->modificado = false;
                 enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre);
                 log_info(logger, "Pagina %d limpiada de la tabla de paginas", nro_pagina_a_limpiar);
 
@@ -296,25 +275,13 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
                 victima->nro_pagina = -1;
                 log_info(logger, "El Marco %d limpiado quedo con file: %s y tag: %s", marco_libre, victima->file, victima->tag);
 
-                //t_pagina* pagina_victima = buscar_pagina(lista_de_tabla_de_paginas, nro_pagina_a_limpiar);
-                //pagina_victima->presencia = false;
-                //pagina_victima->nro_marco = -1;
-
                 bitarray_clean_bit(memoria->bitarray_memoria, marco_libre);
             }
-           // tabla_de_marcos[marco_libre].file = file;
-           // tabla_de_marcos[marco_libre].tag = tag;
-           log_info(logger, COLOR_AMARILLO "DEBUG: Marco libre: %d" COLOR_RESET, marco_libre);
             tabla_de_marcos[marco_libre].nro_pagina = nro_pagina;
-            log_info(logger, COLOR_AMARILLO "DEBUG 2 : Marco libre: %d" COLOR_RESET, marco_libre);
             memcpy(memoria->memoria_interna + marco_libre * TAM_BLOCK, buffer_bloque, TAM_BLOCK);
             bitarray_set_bit(memoria->bitarray_memoria, marco_libre);
-            log_info(logger, COLOR_AMARILLO "DEBUG 3 : Marco libre: %d" COLOR_RESET, marco_libre);
-            log_info(logger, COLOR_AMARILLO "LO QUE ROMPE ES ACA: %d" COLOR_RESET, pagina->nro_marco);
             pagina->nro_marco = marco_libre;
-            log_info(logger, COLOR_AMARILLO "DEBUG 3.5 : Marco libre: %d" COLOR_RESET, marco_libre);
             pagina->presencia = true;
-            log_info(logger, COLOR_AMARILLO "DEBUG 4 : Marco libre: %d" COLOR_RESET, marco_libre);
             tabla_de_marcos[marco_libre].file = malloc(strlen(file) + 1);
             strcpy(tabla_de_marcos[marco_libre].file, file);
             tabla_de_marcos[marco_libre].tag = malloc(strlen(tag) + 1);
@@ -401,6 +368,8 @@ char* leer_de_memoria(
                 t_pagina* pagina_a_limpiar = list_get(tabla_a_limpiar->tabla_de_paginas, nro_pagina_a_limpiar);
                 pagina_a_limpiar->presencia = false;
                 pagina_a_limpiar->nro_marco = -1;
+                pagina_a_limpiar->modificado = false;
+                
                 if(victima->modificado){
                     enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre);
                     log_info(logger, "Pagina %d limpiada de la tabla de paginas (READ)", nro_pagina_a_limpiar);
@@ -419,7 +388,6 @@ char* leer_de_memoria(
                 bitarray_clean_bit(memoria->bitarray_memoria, marco_libre);
             }
 
-            log_info(logger, COLOR_AMARILLO "DEBUG READ: Marco libre: %d" COLOR_RESET, marco_libre);
             tabla_de_marcos[marco_libre].nro_pagina = nro_pagina;
             memcpy(memoria->memoria_interna + marco_libre * TAM_BLOCK, buffer_bloque, TAM_BLOCK);
             bitarray_set_bit(memoria->bitarray_memoria, marco_libre);
@@ -441,7 +409,6 @@ char* leer_de_memoria(
         memcpy(write_ptr, origen, bytes_disponibles);
 
         pagina->uso = true;
-
         bytes_restantes -= bytes_disponibles;
         write_ptr += bytes_disponibles;
         nro_pagina++;
