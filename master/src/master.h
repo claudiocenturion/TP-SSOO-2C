@@ -1,7 +1,6 @@
 #ifndef _MASTER_
 #define _MASTER_
 
-// Variables globales de configuración (manteniendo los mismos nombres)
 #include <commons/config.h>
 #include <commons/log.h>
 

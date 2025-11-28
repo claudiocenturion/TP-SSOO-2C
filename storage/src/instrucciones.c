@@ -790,21 +790,7 @@ void ejecutar_tag(char* origen_file, char* origen_tag, char* destino_file, char*
              destino_file, destino_tag, origen_file, origen_tag);
 }
 
-/*
-void commit_file_tag(char* file, char* tag) {
-    char path[512];
-    sprintf(path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
-    
-    t_config* cfg = config_create(path);
-    if (cfg && strcmp(config_get_string_value(cfg, "ESTADO"), "WORK_IN_PROGRESS") == 0) {
-        config_set_value(cfg, "ESTADO", "COMMITED");
-        config_save(cfg);
-        log_info(logger, "COMMIT → %s:%s pasado a estado COMMITED", file, tag);
-    } else {
-        log_warning(logger, "COMMIT fallido en %s:%s (no existe o no está WORK_IN_PROGRESS)", file, tag);
-    }
-    if (cfg) config_destroy(cfg);
-}*/
+
 void commit_file_tag(const char* file, const char* tag) {
 
     char metadata_path[512];

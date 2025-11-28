@@ -67,9 +67,9 @@ int main(int argc, char* argv[]){
     }
 
     close(conexion);
-    log_destroy(logger);
     config_destroy(config);
     log_info(logger,"Query Finalizada - <MOTIVO>");
+    log_destroy(logger);
     return 0;
 }
 

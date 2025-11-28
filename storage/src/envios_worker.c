@@ -158,29 +158,3 @@ void recibir_mensaje_worker(int fd_origen, t_log* logger) {
 }
 
 
-/*void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag, uint16_t nro_pagina, t_log* logger) {
-    
-    char path2[512];
-    sprintf(path2, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
-    
-    char path[512];
-    sprintf(path, "%s/files/%s/%s/logical_blocks/%06d.dat", PUNTO_MONTAJE, file, tag, nro_pagina);
-
-    FILE* bloque = fopen(path, "rb");
-    char buffer[BLOCK_SIZE];
-    memset(buffer, 0, BLOCK_SIZE);
-    if (bloque == NULL) {
-        log_error(logger, "No se pudo abrir el bloque logico: %s", path);
-    } else {
-        fread(buffer, 1, BLOCK_SIZE, bloque);
-        fclose(bloque);
-        log_info(logger, "Bloque logico %d leido correctamente de %s:%s", nro_pagina, file, tag);
-    }
-
-    // Enviar el contenido del bloque al Worker
-    if (send(socket_worker, buffer, BLOCK_SIZE, 0) == -1) {
-        log_error(logger, "Error al enviar bloque %d al Worker", nro_pagina);
-    } else {
-        log_info(logger, "Bloque logico %d enviado correctamente al Worker", nro_pagina);
-    }
-}*/
