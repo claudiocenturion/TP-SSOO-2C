@@ -57,7 +57,12 @@ int main(int argc, char* argv[]){
             //free(contenido);
         }
         if(cod_op == 25){
-            log_info(logger, "Query terminada");
+            log_info(logger, "Query Finalizada - Exitosamente");
+            break;
+
+        }
+        if(cod_op == 100){
+            log_info(logger, "Query Finalizada - Error");
             break;
         }
         if(cod_op == -1){
@@ -68,7 +73,7 @@ int main(int argc, char* argv[]){
 
     close(conexion);
     config_destroy(config);
-    log_info(logger,"Query Finalizada - <MOTIVO>");
+
     log_destroy(logger);
     return 0;
 }

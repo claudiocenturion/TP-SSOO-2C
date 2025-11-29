@@ -16,3 +16,9 @@ void enviar_path_prioridad(int conexion, char* path, uint8_t prioridad, t_log* l
     eliminar_paquete(paquete);
 }
 
+void recibir_lectura(int socket_cliente, t_log* logger) {
+    uint32_t size;
+    char* buffer = recibir_buffer(&size, socket_cliente);
+    log_info(logger, "Lectura realizada: File <File:Tag>, contenido: %s", buffer);
+    free(buffer);
+}

@@ -54,12 +54,24 @@ int hacer_handshake(int socket_cliente, t_log* logger) {
     return handshake;
 }
 
+void error_query(uint8_t query_id, t_log* logger) {
+    for (int i = 0; i < list_size(lista_querys); i++) {
+        PCB* query_aux = (PCB*)list_get(lista_querys, i);
+        if (query_aux->id == query_id) {
+            uint32_t cod_op_finish = 100;
+            send(query_aux->fd_query, &cod_op_finish, sizeof(uint32_t), 0);
+            break;
+        }
+    }
+}
 void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
     if(handshake == WORKER){
         // Eliminar fd de lista_workers si corresponde
         for (int i = 0; i < list_size(lista_workers); i++) {
             worker * worker_aux = (worker*)list_get(lista_workers, i);
             if (worker_aux->cpu_fd == cliente_fd) {
+                error_query(worker_aux->query_id, logger);
+                log_info(logger, "Se terminó la Query <%d> en el Worker <%d>", worker_aux->query_id, worker_aux->id);
                 worker* eliminado = list_remove(lista_workers, i);
                 log_info(logger,"Se desconecta el Worker <%d> - Se finaliza la Query <QUERY_ID> - Cantidad total de Workers: %d",worker_aux->id,list_size(lista_workers)); 
                 free(eliminado);
@@ -166,6 +178,7 @@ void* atender_cliente(void* args_ptr) {
             list_add(lista_workers, worker_nuevo);
             pthread_mutex_unlock(&mutex_worker);
             log_info(logger,"Se conecta el Worker %d - Cantidad total de Workers: %d",worker_nuevo->id, list_size(lista_workers));
+            sem_post(&sem_replanificar); //sacar?
             break;
 
         case QUERY_FINISH:

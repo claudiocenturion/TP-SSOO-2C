@@ -31,6 +31,7 @@ typedef struct {
 }PCB;
 
 typedef struct{
+    uint8_t query_id;
     uint16_t id;
     int cpu_fd;
     bool libre;

@@ -51,6 +51,9 @@ worker * seleccionar_worker_libre(t_list* lista_workers){
 
 
 static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t prioridad_query){
+    if (list_is_empty(lista_workers)) {
+        return NULL; 
+    }
     t_list * lista_aux = list_duplicate(lista_workers);
     list_sort(lista_aux, ordenado_por_prioridad_ascendente);
 
@@ -67,6 +70,9 @@ static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t priorid
 }
 
 worker* seleccionar_worker(t_list* lista_workers, uint8_t prioridad_query, char* algoritmo_planificacion){
+    if (list_is_empty(lista_workers)) {
+        return NULL; 
+    }
     if(strcmp(algoritmo_planificacion, "FIFO") == 0){//CASO FIFO ENTONCES SOLO AGARRA WORKERS LIBRES
         return seleccionar_worker_libre(lista_workers);
     }
@@ -97,7 +103,7 @@ void* aplicar_aging(void* arg){
     PCB* query = (PCB*) arg;
     
     while(1){
-        sleep(1);
+        sleep(atoi(TIEMPO_AGING));
         //sem_wait(&sem_aging);
         if(query->estado == READY && query->prioridad > 0){
             
@@ -155,6 +161,7 @@ void* hilo_replanificador(void* args_ptr) {
                 query_a_replanificar->estado = EXEC;
                 w->prioridad = query_a_replanificar->prioridad;
                 w->libre = false;
+                w->query_id = query_a_replanificar->id;
                 pthread_mutex_unlock(&mutex_query);
 
                 log_info(logger, "Asignando Query %d al Worker %d", query_a_replanificar->id, w->id);
@@ -171,9 +178,11 @@ void* hilo_replanificador(void* args_ptr) {
                 //pop(cola_ready_aging);
                 pthread_mutex_unlock(&mutex_query);
                 log_warning(logger,"SALE de la cola de READY");
+        
                     w->libre = false;
                     w->prioridad = query_a_replanificar->prioridad;
-                query_a_replanificar->estado=EXEC;
+                    w->query_id = query_a_replanificar->id;
+                    query_a_replanificar->estado=EXEC;
                 log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",w->id,w->cpu_fd);
                 
                 uint32_t cancelar_query = 1;
@@ -193,5 +202,5 @@ void* hilo_replanificador(void* args_ptr) {
         pthread_mutex_unlock(&mutex_query);
        //sem_post(&sem_aging); 
     }
-    
+    return NULL;
 }
