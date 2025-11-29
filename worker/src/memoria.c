@@ -413,7 +413,9 @@ char* leer_de_memoria(
 
         log_info(logger, COLOR_AMARILLO "DEBUG READ: Nro de pagina: %d" COLOR_RESET, nro_pagina);
         t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
-
+        if(pagina == NULL){
+            log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina);
+        }
         if (pagina->presencia == false) {
             log_info(logger, COLOR_ROJO "Page fault en pagina %d — solicitando bloque al Storage (READ)" COLOR_RESET, nro_pagina);
 
