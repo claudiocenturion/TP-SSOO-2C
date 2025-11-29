@@ -22,45 +22,64 @@ void avanzar_puntero_clock(){
 
 t_list* lista_lru = NULL;
 
-void inicializar_lru(void){
-    if (lista_lru) list_destroy_and_destroy_elements(lista_lru, free);
+void inicializar_lru(void) {
+    if (lista_lru) {
+        list_destroy_and_destroy_elements(lista_lru, free);
+    }
     lista_lru = list_create();
 }
 
-void eliminar_marco_de_lru(int nro_marco){
-    if (!lista_lru) return;
-    for(int i = 0; i < list_size(lista_lru); i++){
-        int* marco_lru = list_get(lista_lru, i);
-        if(*marco_lru == nro_marco){
-            int* sacado = list_remove(lista_lru, i);
-            free(sacado);
-            return;
+
+
+static bool marco_es(t_entrada_lru* e, int nro_marco) {
+    return e->nro_marco == nro_marco;
+}
+
+void actualizar_lru(int nro_marco, char* file, char* tag, int nro_pagina) {
+    if (!lista_lru) inicializar_lru();
+
+    // buscar si ya existe este marco
+    for (int i = 0; i < list_size(lista_lru); i++) {
+        t_entrada_lru* e = list_get(lista_lru, i);
+        if (e->nro_marco == nro_marco) {
+            // sacr
+            t_entrada_lru* viejo = list_remove(lista_lru, i);
+            free(viejo->file);
+            free(viejo->tag);
+            free(viejo);
+            break;
         }
     }
+
+    //agregar al princpio xq es el mas reciente
+    t_entrada_lru* nueva = malloc(sizeof(t_entrada_lru));
+    nueva->nro_marco = nro_marco;
+    nueva->file = strdup(file);
+    nueva->tag = strdup(tag);
+    nueva->nro_pagina = nro_pagina;
+
+    list_add_in_index(lista_lru, 0, nueva);
 }
 
 
-void actualizar_lru(int nro_marco){
-    if (!lista_lru) return;
-    // si ya estaba lo borra y se lo pone al principio de la lista
-    eliminar_marco_de_lru(nro_marco);
-    int* marco_lru = malloc(sizeof(int));
-    *marco_lru = nro_marco;
-    list_add_in_index(lista_lru, 0, marco_lru);
-}
-
-
-int algoritmo_lru(t_log* logger){
-    if (!lista_lru || list_size(lista_lru) == 0){
-        log_warning(logger, "LRU: lista vacía al pedir víctima");
-        return -1;
+int algoritmo_lru(t_log* logger) {
+    if (!lista_lru || list_is_empty(lista_lru)) {
+        log_error(logger, "LRU: lista vacía al pedir víctima");
+        return 0;
     }
-    int last_index = list_size(lista_lru) - 1;
-    int* p = list_remove(lista_lru, last_index);
-    int victima = *p;
-    free(p);
-    log_info(logger, "LRU eligió victima: marco %d", victima);
-    return victima;
+
+    t_entrada_lru* victima = list_remove(lista_lru, list_size(lista_lru) - 1);
+
+    log_info(logger, "REEMPLAZO DE PAGINA -> File: %s | Tag: %s | Página: %d | Marco: %d | Algoritmo: LRU",
+             victima->file, victima->tag, victima->nro_pagina, victima->nro_marco);
+
+    int marco = victima->nro_marco;
+
+    free(victima->file);
+    free(victima->tag);
+    free(victima);
+
+    return marco;
 }
 
 int algoritmo_clock(t_log* logger) {
@@ -127,28 +146,25 @@ int reemplazo_clock(t_log* logger, int conexion_storage){
     return marco_libre;
 }
 
-int reemplazo_lru(int conexion_storage, t_log* logger){
+int reemplazo_lru(int conexion_storage, t_log* logger) {
     int marco_libre = algoritmo_lru(logger);
+
     t_marco* victima = &tabla_de_marcos[marco_libre];
 
-    // limpiar el marco libre
     char* file_a_limpiar = victima->file;
     char* tag_a_limpiar = victima->tag;
     int nro_pagina_a_limpiar = victima->nro_pagina;
-    log_info(logger, "La pagina a limpiar es: %d de file: %s y tag: %s", nro_pagina_a_limpiar, file_a_limpiar, tag_a_limpiar);
 
-    t_tabla* tabla_a_limpiar = buscar_tabla_de_paginas_por_file_tag(file_a_limpiar, tag_a_limpiar);
-    log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_a_limpiar->file, tabla_a_limpiar->tag);
+    t_tabla* tabla = buscar_tabla_de_paginas_por_file_tag(file_a_limpiar, tag_a_limpiar);
+    t_pagina* pag = list_get(tabla->tabla_de_paginas, nro_pagina_a_limpiar);
+    pag->presencia = false;
+    pag->nro_marco = -1;
+    pag->modificado = false;
 
-    t_pagina* pagina_a_limpiar = list_get(tabla_a_limpiar->tabla_de_paginas, nro_pagina_a_limpiar);
-    pagina_a_limpiar->presencia = false;
-    pagina_a_limpiar->nro_marco = -1;
-    pagina_a_limpiar->modificado = false;
+    if (victima->modificado) {
+        enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre);
+    }
 
-    enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre);
-    log_info(logger, "Pagina %d limpiada de la tabla de paginas", nro_pagina_a_limpiar);
-
-    log_info(logger, "Limpiando marco %d: %s %s, Pagina %d", marco_libre, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar);
     free(victima->file);
     free(victima->tag);
     victima->file = NULL;
@@ -156,10 +172,9 @@ int reemplazo_lru(int conexion_storage, t_log* logger){
     victima->modificado = false;
     victima->uso = false;
     victima->nro_pagina = -1;
-    log_info(logger, "El Marco %d limpiado quedo con file: %s y tag: %s", marco_libre, victima->file, victima->tag);
 
     bitarray_clean_bit(memoria->bitarray_memoria, marco_libre);
-    
+
     return marco_libre;
 }
 
@@ -175,7 +190,6 @@ int algoritmo_de_reemplazo(int conexion_storage, t_log* logger){
 }
 
 t_memoria* inicializar_memoria(uint32_t TAM_MEMORIA, uint32_t BLOCK_SIZE, t_log* logger) {
-    //int CANT_MARCOS = TAM_MEMORIA / BLOCK_SIZE;
     inicializar_lru();
     int bytes_necesarios = ceil((double)CANT_MARCOS / 8.0);
 
@@ -336,9 +350,7 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
             log_info(logger, "Pagina %d recibida del Storage", nro_pagina);
             int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
             log_info(logger, "Marco libre: %d", marco_libre);
-            if(strcmp(ALGORITMO_REEMPLAZO, "LRU") == 0){
-                actualizar_lru(marco_libre);
-            }
+            
             if(marco_libre == -1){
                 marco_libre = algoritmo_de_reemplazo(conexion_storage, logger);
             }
@@ -348,6 +360,9 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
             bitarray_set_bit(memoria->bitarray_memoria, marco_libre);
             pagina->nro_marco = marco_libre;
             pagina->presencia = true;
+            if(strcmp(ALGORITMO_REEMPLAZO, "LRU") == 0){
+                actualizar_lru(marco_libre, file, tag, nro_pagina);
+            }
             tabla_de_marcos[marco_libre].file = malloc(strlen(file) + 1);
             strcpy(tabla_de_marcos[marco_libre].file, file);
             tabla_de_marcos[marco_libre].tag = malloc(strlen(tag) + 1);
@@ -364,6 +379,9 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
 
         pagina->modificado = true;
         pagina->uso = true;
+        if (strcmp(ALGORITMO_REEMPLAZO, "LRU") == 0) {
+            actualizar_lru(pagina->nro_marco, file, tag, nro_pagina);
+        }
 
         bytes_restantes -= bytes_disponibles;
         ptr += bytes_disponibles;
@@ -407,9 +425,7 @@ char* leer_de_memoria(
             log_info(logger, "Pagina %d recibida del Storage (READ)", nro_pagina);
 
             int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
-            if(strcmp(ALGORITMO_REEMPLAZO, "LRU") == 0){
-                actualizar_lru(marco_libre);
-            }
+            
             log_info(logger, "Marco libre (READ): %d", marco_libre);
             if(marco_libre == -1){
                 marco_libre = algoritmo_de_reemplazo(conexion_storage, logger);
@@ -420,7 +436,9 @@ char* leer_de_memoria(
 
             pagina->nro_marco = marco_libre;
             pagina->presencia = true;
-
+            if(strcmp(ALGORITMO_REEMPLAZO, "LRU") == 0){
+                actualizar_lru(marco_libre, file, tag, nro_pagina);
+            }
             tabla_de_marcos[marco_libre].file = malloc(strlen(file) + 1);
             strcpy(tabla_de_marcos[marco_libre].file, file);
             tabla_de_marcos[marco_libre].tag = malloc(strlen(tag) + 1);

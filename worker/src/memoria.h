@@ -10,6 +10,13 @@
 #include <utils/cliente.h>
 
 typedef struct {
+    int nro_marco;
+    char* file;
+    char* tag;
+    int nro_pagina;
+} t_entrada_lru;
+
+typedef struct {
     uint16_t nro_pagina;
     int16_t nro_marco;
     bool presencia;    
