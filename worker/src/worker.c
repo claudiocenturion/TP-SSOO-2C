@@ -246,7 +246,7 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         agregar_a_paquete(paquete, contenido, strlen(contenido)+1);
         enviar_paquete(paquete, conexion_master);
         free(contenido);
-        free(paquete);
+        eliminar_paquete(paquete);
     } else if(strcmp(token->instruccion, "TAG") == 0){
         t_tabla* tabla_origen = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         if(tabla_origen == NULL){
@@ -343,9 +343,7 @@ void* hilo_escucha_master(void* arg) {
                     log_error(logger, "recibir_pcb devolvió NULL");
                     break;
                 }
-                if(pcb->tabla_de_paginas == NULL){
-                    pcb->tabla_de_paginas = list_create();
-                }
+                
                 pthread_mutex_lock(&mutex_pending);
                 list_add(cola_pendiente, pcb);
                 pthread_mutex_unlock(&mutex_pending);

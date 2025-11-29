@@ -97,8 +97,13 @@ void* atender_cliente(void* args_ptr) {
         return NULL;
     }
     
-    t_list* lista;
+    t_list* lista = NULL;
     while (1) {
+
+        if (lista != NULL) {
+            list_destroy_and_destroy_elements(lista, free);
+            lista = NULL;
+        }
         int cod_op = recibir_operacion(*cliente_fd);
         log_info(logger, "El cod_op es: %d", cod_op);
         switch (cod_op) {
@@ -117,6 +122,10 @@ void* atender_cliente(void* args_ptr) {
             
             // Recibir paquete con path y prioridad
             lista = recibir_paquete(*cliente_fd);
+            if(lista == NULL){
+                log_error(logger, "Error al recibir query");
+                break;
+            }
             
             uint32_t path_len = *(uint32_t*) list_get(lista, 0);
             char* path_original = list_get(lista, 1);
@@ -147,6 +156,10 @@ void* atender_cliente(void* args_ptr) {
 
         case WORKER:
             lista = recibir_paquete(*cliente_fd);
+            if(lista == NULL){
+                log_error(logger, "Error al recibir worker");
+                break;
+            }
             uint16_t identificador = *(uint16_t*) list_get(lista, 0);
             worker* worker_nuevo = crear_worker(identificador,*cliente_fd);
             pthread_mutex_lock(&mutex_worker);
@@ -216,6 +229,10 @@ void* atender_cliente(void* args_ptr) {
                 break;
         case QUERY_DESALOJADA:
                 PCB* query_desalojada = recibir_pcb(*cliente_fd);
+                if(query_desalojada == NULL){
+                    log_error(logger, "Error al recibir query desalojada");
+                    break;
+                }
                 query_desalojada->estado = READY;
                 // quiero buscar en la lista de querys y cambiar el estado de la query desalojada a READY
                 // logeame l
@@ -249,7 +266,10 @@ void* atender_cliente(void* args_ptr) {
                 break;
         case QUERY_READ:
             lista = recibir_paquete(*cliente_fd);
-                
+            if(lista == NULL){
+                log_error(logger, "Error al recibir query read");
+                break;
+            }
             uint8_t query_id = *(uint8_t*) list_get(lista, 0);
             char* contenido = list_get(lista, 1);
             log_info(logger, "Contenido leido: %s", contenido);
