@@ -66,6 +66,37 @@ void ciclo_worker(int conexion_master, int conexion_storage, t_log* logger);
 void inicializar_configuracion(t_config* config_file);
 void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_master, PCB* pcb, t_log* logger);
 
+void flush_por_desalojo(PCB* pcb, int conexion_storage, t_log* logger) {
+    log_info(logger, COLOR_ROJO "INICIANDO FLUSH POR DESALOJO de Query %d" COLOR_RESET, pcb->id);
+
+    
+    for (int i = 0; i < list_size(lista_de_tabla_de_paginas); i++) {
+        t_tabla* tabla = list_get(lista_de_tabla_de_paginas, i);
+        if (tabla->query_id != pcb->id) {
+            continue;
+        }
+        log_info(logger, "Flush de File:Tag = %s:%s (Query %d)", tabla->file, tabla->tag, pcb->id);
+        for (int j = 0; j < list_size(tabla->tabla_de_paginas); j++) {
+            t_pagina* pagina = list_get(tabla->tabla_de_paginas, j);
+
+            if (pagina->modificado) {
+            log_info(logger, COLOR_MAGENTA "Flush página %d → marco %d (modificado)" COLOR_RESET,pagina->nro_pagina, pagina->nro_marco);
+
+                uint8_t operacion = 66;  
+                char* file_tag = string_from_format("%s:%s", tabla->file, tabla->tag);
+
+                enviar_pagina_al_storage(conexion_storage,tabla->file,tabla->tag, pagina->nro_pagina,
+                    memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK,
+                    TAM_BLOCK,operacion);
+                free(file_tag);
+                pagina->modificado = false; 
+            }
+        }
+    }
+
+    log_info(logger, COLOR_VERDE "FLUSH POR DESALOJO COMPLETADO para Query %d" COLOR_RESET, pcb->id);
+}
+
 void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage) {
     FILE* archivo = fopen(query_ejecutar->path_query, "r");
     if (!archivo) {
@@ -91,6 +122,7 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
 
         if (stop) {
             log_warning(logger, "Desalojo detectado durante la ejecución de %d", query_ejecutar->id);
+            flush_por_desalojo(query_ejecutar, conexion_storage, logger);
             enviar_pcb(conexion_master, query_ejecutar, 99);
             fclose(archivo);
             free(query_ejecutar->path_query);
