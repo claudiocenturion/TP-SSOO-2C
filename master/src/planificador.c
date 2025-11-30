@@ -51,15 +51,21 @@ worker * seleccionar_worker_libre(t_list* lista_workers){
 
 
 static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t prioridad_query){
-    if (list_is_empty(lista_workers)) {
-        return NULL; 
+    if(list_is_empty(lista_workers)){
+        printf("DEBUG 0\n");
+        return NULL;
     }
+    printf("DEBUG\n");
     t_list * lista_aux = list_duplicate(lista_workers);
+    printf("DEBUG 3\n");
     list_sort(lista_aux, ordenado_por_prioridad_ascendente);
+    printf("DEBUG 4\n");
 
     worker* resultado = NULL;
+    printf("DEBUG 5\n");
+    
     worker* menos_prioritario = list_get(lista_aux, list_size(lista_aux) - 1);
-
+    printf("DEBUG 6\n");
     // Si la query tiene mayor prioridad (número menor) que el menos prioritario, lo desaloja
     if (prioridad_query < menos_prioritario->prioridad) {
         resultado = menos_prioritario;
@@ -70,15 +76,13 @@ static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t priorid
 }
 
 worker* seleccionar_worker(t_list* lista_workers, uint8_t prioridad_query, char* algoritmo_planificacion){
-    if (list_is_empty(lista_workers)) {
-        return NULL; 
-    }
     if(strcmp(algoritmo_planificacion, "FIFO") == 0){//CASO FIFO ENTONCES SOLO AGARRA WORKERS LIBRES
         return seleccionar_worker_libre(lista_workers);
     }
     else if(strcmp(algoritmo_planificacion, "PRIORIDADES") == 0){// CASO PRIORIDADES ENTONCES AGARRA WORKERS LIBRES Y SI NO HAY DESALOJA AL DE MENOR PRIORIDAD
         worker* libre = seleccionar_worker_libre(lista_workers);
         if(libre != NULL) return libre;
+        printf("DEBUG 2\n");
         return worker_con_menor_prioridad(lista_workers, prioridad_query);
     }
     else{
@@ -154,7 +158,14 @@ void* hilo_replanificador(void* args_ptr) {
             log_info(logger, "Replanificando Query %d con prioridad %d", query_a_replanificar->id, query_a_replanificar->prioridad);
 
             // Buscar worker libre
+            log_info(logger, "Lista de workers: %d", list_size(lista_workers));
             worker* w = seleccionar_worker(lista_workers, query_a_replanificar->prioridad, ALGORITMO_PLANIFICACION);
+            printf("DEBUG 4\n");
+            log_info(logger, "Worker seleccionado: %p", w);
+            if(w == NULL && list_is_empty(lista_workers)){
+                log_info(logger, "No hay workers libres");
+                break;
+            }
             log_info(logger, "Worker seleccionado: %p", w);
             if (w != NULL && w->libre) {
                 pthread_mutex_lock(&mutex_query);
@@ -166,6 +177,7 @@ void* hilo_replanificador(void* args_ptr) {
 
                 log_info(logger, "Asignando Query %d al Worker %d", query_a_replanificar->id, w->id);
                 enviar_pcb(w->cpu_fd, query_a_replanificar, 1);
+                log_info(logger, "Se rompe aca");
             } else if (w != NULL && w->libre == false) {
                 log_info(logger, COLOR_ROJO "Se desaloja la Query %d con prioridad %d del Worker %p" COLOR_RESET, query_a_replanificar->id, query_a_replanificar->prioridad, w);
                 //query = desalojar_worker(worker_prueba);
@@ -199,6 +211,7 @@ void* hilo_replanificador(void* args_ptr) {
             }
             
         }
+        log_info(logger, "Se rompe aca 2");
         pthread_mutex_unlock(&mutex_query);
        //sem_post(&sem_aging); 
     }

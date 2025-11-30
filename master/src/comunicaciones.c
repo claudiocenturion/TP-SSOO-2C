@@ -64,6 +64,29 @@ void error_query(uint8_t query_id, t_log* logger) {
         }
     }
 }
+
+worker* buscar_worker_por_query_id(uint8_t query_id, t_log* logger) {
+    for (int i = 0; i < list_size(lista_workers); i++) {
+        worker* worker_aux = (worker*)list_get(lista_workers, i);
+        if (worker_aux->query_id == query_id) {
+            return worker_aux;
+        }
+    }
+    return NULL;
+}
+
+PCB* buscar_query_por_id(uint8_t query_id, t_log* logger) {
+    if(list_is_empty(lista_querys)){
+        return NULL;
+    }
+    for (int i = 0; i < list_size(lista_querys); i++) {
+        PCB* query_aux = (PCB*)list_get(lista_querys, i);
+        if (query_aux->id == query_id) {
+            return query_aux;
+        }
+    }
+    return NULL;
+}
 void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
     if(handshake == WORKER){
         // Eliminar fd de lista_workers si corresponde
@@ -82,7 +105,18 @@ void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
         for (int i = 0; i < list_size(lista_querys); i++) {
             PCB * query_aux = (PCB*)list_get(lista_querys, i);
             if (query_aux->fd_query == cliente_fd) {
-                //list_remove(lista_querys, i); // sacar de lista_querys
+                if(query_aux->estado == EXEC){
+                    worker* worker_aux = buscar_worker_por_query_id(query_aux->id, logger);
+                    if(worker_aux == NULL){
+                        log_error(logger, "El worker se desconecto antes de que la query terminara");
+                        break;
+                    }
+                    interrumpir(worker_aux);
+                    worker_aux->libre = true;
+                    worker_aux->query_id = 0;
+                    
+                }
+                list_remove(lista_querys, i); // sacar de lista_querys
                 log_info(logger,"Se desconecta un Query Control. Se finaliza la Query %d ...",query_aux->id);
                 // NO hacer free(query_aux) todavia, si puede estar en cola_ready
                 // por ahora se desconecta la query pero puede estar pendiente en READY 
@@ -112,10 +146,7 @@ void* atender_cliente(void* args_ptr) {
     t_list* lista = NULL;
     while (1) {
 
-        if (lista != NULL) {
-            list_destroy_and_destroy_elements(lista, free);
-            lista = NULL;
-        }
+       
         int cod_op = recibir_operacion(*cliente_fd);
         log_info(logger, "El cod_op es: %d", cod_op);
         switch (cod_op) {
@@ -164,6 +195,7 @@ void* atender_cliente(void* args_ptr) {
             //free(worker_prueba);
             list_destroy_and_destroy_elements(lista, free);
             free(path);
+            log_info(logger, "Se rompe aca 3");
             break;
 
         case WORKER:
@@ -247,6 +279,12 @@ void* atender_cliente(void* args_ptr) {
                     break;
                 }
                 query_desalojada->estado = READY;
+                //si fue removida de la lista de querys, no hacer nada, loguear que la query fue removida de la lista de querys
+                if(buscar_query_por_id(query_desalojada->id, logger) == NULL){
+                    log_info(logger, "Query %d fue removida de la lista de querys", query_desalojada->id);
+                    sem_post(&sem_replanificar);
+                    break;
+                }
                 // quiero buscar en la lista de querys y cambiar el estado de la query desalojada a READY
                 // logeame l
                 log_info(logger, COLOR_AMARILLO "Lista de querys:" COLOR_RESET);
@@ -285,12 +323,23 @@ void* atender_cliente(void* args_ptr) {
             }
             uint8_t query_id = *(uint8_t*) list_get(lista, 0);
             char* contenido = list_get(lista, 1);
+            char* file = list_get(lista, 2);
+            char* tag = list_get(lista, 3);
             log_info(logger, "Contenido leido: %s", contenido);
             //haceme una funcion para reenviar el contenido ala query segun su id
             for (int i = 0; i < list_size(lista_querys); i++) {
                 PCB* query_aux = (PCB*) list_get(lista_querys, i);
                 if (query_aux->id == query_id) {
-                    enviar_mensaje(contenido, query_aux->fd_query);
+                    op_code cod_op = 0;
+                    t_paquete* paquete = crear_paquete(cod_op);
+                    agregar_a_paquete(paquete, contenido, strlen(contenido)+1);
+                    agregar_a_paquete(paquete, file, strlen(file)+1);
+                    agregar_a_paquete(paquete, tag, strlen(tag)+1);
+                    enviar_paquete(paquete, query_aux->fd_query);
+                    eliminar_paquete(paquete);
+                    free(contenido);
+                    free(file);
+                    free(tag);
                     break;
                 }
             }

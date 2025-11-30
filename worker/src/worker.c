@@ -276,6 +276,9 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
 
         agregar_a_paquete(paquete, &(pcb->id), sizeof(uint32_t));
         agregar_a_paquete(paquete, contenido, strlen(contenido)+1);
+        //mandame el file y el tag
+        agregar_a_paquete(paquete, token->file, strlen(token->file)+1);
+        agregar_a_paquete(paquete, token->tag, strlen(token->tag)+1);
         enviar_paquete(paquete, conexion_master);
         free(contenido);
         eliminar_paquete(paquete);

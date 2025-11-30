@@ -1,5 +1,7 @@
 #include "memoria.h"
 #include <string.h>
+
+extern int RETARDO_MEMORIA;
 extern int TAM_BLOCK;
 extern t_memoria* memoria;
 extern t_marco* tabla_de_marcos;
@@ -375,6 +377,7 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
         log_info(logger, COLOR_VERDE "Escribiendo contenido en pagina %d" COLOR_RESET, nro_pagina);
         // Escribir contenido
         void* destino = memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK + desplazamiento;
+        usleep(RETARDO_MEMORIA * 1000);
         memcpy(destino, ptr, bytes_disponibles);
 
         pagina->modificado = true;
@@ -452,6 +455,7 @@ char* leer_de_memoria(
 
         // Leer contenido desde memoria
         void* origen = memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK + desplazamiento;
+        usleep(RETARDO_MEMORIA * 1000);
         memcpy(write_ptr, origen, bytes_disponibles);
 
         pagina->uso = true;

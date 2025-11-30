@@ -50,9 +50,17 @@ int main(int argc, char* argv[]){
     enviar_path_prioridad(conexion,archivo_query, prioridad, logger);
 
     while(1){
+        t_list* lista = NULL;
         int cod_op = recibir_operacion(conexion);
         if(cod_op == 0){
-            recibir_mensaje(conexion, logger);
+            lista = recibir_paquete(conexion);
+            char* contenido = list_get(lista, 0);
+            char* file = list_get(lista, 1);
+            char* tag = list_get(lista, 2);
+            log_info(logger, "Lectura realizada: File <%s:%s>, contenido: <%s>", file, tag, contenido);
+            free(contenido);
+            free(file);
+            free(tag);
             //log_info(logger, "Contenido leido: %s", contenido);
             //free(contenido);
         }
