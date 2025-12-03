@@ -314,7 +314,18 @@ void* atender_cliente(void* args_ptr) {
             
             log_info(logger,"[ESCRIBIR_BLOQUE] file=%s tag=%s bloque=%d tam=%d",file_name_recv, tag_recv, bloque_nro, tam_bloque);
             printf("\n");
-            flush_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger, operacion);
+            int resultado = flush_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger, operacion);
+
+            if(resultado == -1){
+                uint32_t place_holder = 655;
+                storage_enviar_error(*cliente_fd, place_holder, FS_ERR_ESCRITURA_NO_PERMITIDA);
+            } else if(resultado == -3){
+                uint32_t place_holder = 655;
+                storage_enviar_error(*cliente_fd, place_holder, FS_ERR_ESPACIO_INSUFICIENTE);
+            } else if(resultado == 0){
+                uint32_t place_holder = 655;
+                storage_enviar_ok(*cliente_fd, place_holder);
+            }
 
             free(file_name_recv);
             free(tag_recv);

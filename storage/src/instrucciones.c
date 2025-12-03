@@ -229,7 +229,7 @@ void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag
     }
 
     
-    int tamanio_bloque = 128; 
+    int tamanio_bloque = BLOCK_SIZE; 
     int enviados = send(socket_worker, contenido, tamanio_bloque, 0);
 
     if (enviados <= 0) {
@@ -417,9 +417,10 @@ void inicializar_bloque_fisico(int nro_bloque) {
     FILE* bloque = fopen(path, "w");
     if (!bloque) return;
 
-   
-    char buffer[128] = {0};
-    fwrite(buffer, 128, 1, bloque);
+    int tamanio_block = BLOCK_SIZE;
+    char buffer[tamanio_block];
+    memset(buffer, 0, BLOCK_SIZE);
+    fwrite(buffer, BLOCK_SIZE, 1, bloque);
 
     fclose(bloque);
 }
@@ -432,27 +433,48 @@ char* leer_bloque_fisico(int nro_bloque) {
     FILE* f = fopen(path, "r");
     if (!f) return NULL;
 
-    char* buffer = malloc(128);
-    fread(buffer, 128, 1, f);
+    char* buffer = malloc(BLOCK_SIZE);
+    fread(buffer, BLOCK_SIZE, 1, f);
 
     fclose(f);
     return buffer;
 }
 
-
 char* generar_string_lista(t_list* lista) {
-    char* buffer = malloc(1024);
-    buffer[0] = '\0';
+    // 1) Calcular tamaño necesario
+    size_t total = 2; // '[' y ']'
+    int cant = list_size(lista);
 
-    strcat(buffer, "[");
+    for (int i = 0; i < cant; i++) {
+        char* elem = list_get(lista, i);
+        total += strlen(elem);  // el número
+        if (i < cant - 1)
+            total += 1;         // la coma
+    }
+    total += 1; // '\0'
 
-    for (int i = 0; i < list_size(lista); i++) {
-        strcat(buffer, list_get(lista, i));
-        if (i < list_size(lista) - 1)
-            strcat(buffer, ",");
+    // 2) Reservar memoria
+    char* buffer = malloc(total);
+    if (!buffer) return NULL;
+
+    // 3) Construir el string
+    char* p = buffer;
+    *p++ = '[';
+
+    for (int i = 0; i < cant; i++) {
+        char* elem = list_get(lista, i);
+        size_t len = strlen(elem);
+        memcpy(p, elem, len);
+        p += len;
+
+        if (i < cant - 1) {
+            *p++ = ',';
+        }
     }
 
-    strcat(buffer, "]");
+    *p++ = ']';
+    *p   = '\0';
+
     return buffer;
 }
 
@@ -478,7 +500,8 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
     // Siempre escribir exactamente 128 bytes
     
     // Crear buffer de 128 bytes y rellenarlo con 0
-    char buffer[BLOCK_SIZE];
+    int tamanio_block = BLOCK_SIZE;
+    char buffer[tamanio_block];
     memset(buffer, 0, BLOCK_SIZE);
 
     // Copiar contenido al inicio del bloque (hasta 128 bytes)
@@ -504,7 +527,7 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
 
 
 
-void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer, t_log* logger, uint8_t operacion) {
+int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer, t_log* logger, uint8_t operacion) {
 
     char metadata_path[512];
     sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
@@ -512,7 +535,7 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
     t_config* meta = config_create(metadata_path);
     if (!meta) {
         log_error(logger, "FLUSH: no se pudo abrir metadata %s", metadata_path);
-        return;
+        return -1;
     }
 
     if(operacion != 91){
@@ -520,7 +543,7 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
         if (estado && strcmp(estado, "COMMITED") != 0) {
             log_info(logger, "FLUSH: File:Tag %s:%s en estado WORK_IN_PROGRESS, no se persisten cambios", file, tag);
             config_destroy(meta);
-            return;
+            return -1;
         }
     }
 
@@ -542,7 +565,7 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
         log_error(logger, "FLUSH: bloque logico %d fuera de rango para %s:%s (cant=%d)", nro_logico, file, tag, cant_bloques);
         list_destroy_and_destroy_elements(bloques, free);
         config_destroy(meta);
-        return;
+        return -1;
     }
 
     char* str_bloque = list_get(bloques, nro_logico);
@@ -556,7 +579,7 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
         perror("FLUSH: stat bloque fisico");
         list_destroy_and_destroy_elements(bloques, free);
         config_destroy(meta);
-        return;
+        return -2;
     }
 
     // st.st_nlink incluye:
@@ -582,7 +605,7 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
             log_error(logger, "FLUSH: no hay bloques fisicos libres para COW en %s:%s", file, tag);
             list_destroy_and_destroy_elements(bloques, free);
             config_destroy(meta);
-            return;
+            return -3;
         }
 
         bitarray_set_bit(bitmap, nuevo_bloque);
@@ -596,7 +619,7 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
             bitarray_clean_bit(bitmap, nuevo_bloque);
             list_destroy_and_destroy_elements(bloques, free);
             config_destroy(meta);
-            return;
+            return -1;
         }
         fwrite(buffer, 1, BLOCK_SIZE, f);
         fclose(f);
@@ -631,6 +654,7 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
 
     list_destroy_and_destroy_elements(bloques, free);
     config_destroy(meta);
+    return 0;
 }
 
 

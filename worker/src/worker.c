@@ -14,6 +14,7 @@
 #include "commons/collections/list.h"
 #include "commons/bitarray.h"
 #include "commons/string.h"
+#include "errores_storage.h"
 #define COLOR_RESET "\033[0m"
 #define COLOR_ROJO "\033[1;31m"
 #define COLOR_VERDE "\033[1;32m"
@@ -58,14 +59,7 @@ typedef struct
 } hilos_args;
 
 t_bitarray *bitarray_memoria;
-typedef struct
-{
-    bool ok;
-    bool es_read;
-    uint32_t query_id;
-    t_fs_error err;
-    char *data; // si es_read
-} t_fs_resp;
+
 
 void leer_archivo_query(PCB *query_ejecutar, t_log *logger, int conexion_master, int conexion_storage);
 void *hilo_escucha_master(void *arg);
@@ -73,63 +67,7 @@ void *hilo_ejecutor(void *arg);
 void ciclo_worker(int conexion_master, int conexion_storage, t_log *logger);
 void inicializar_configuracion(t_config *config_file);
 void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_master, PCB *pcb, t_log *logger);
-t_fs_resp worker_recibir_rta_storage(int sock_storage, t_log *logger);
-void worker_enviar_error_master(int sock_master, uint32_t query_id, t_fs_error err);
-bool worker_chequear_rta_y_abort(int sock_master, t_fs_resp r, t_log *logger);
 
-t_fs_resp worker_recibir_rta_storage(int sock_storage, t_log *logger)
-{
-    t_fs_resp r = {0};
-
-    int cod = recibir_operacion(sock_storage);
-    t_list *vals = recibir_paquete(sock_storage);
-
-    if (cod == FS_RTA_OK)
-    {
-        r.ok = true;
-        r.query_id = *(uint32_t *)list_get(vals, 0);
-    }
-    else if (cod == FS_RTA_ERROR)
-    {
-        r.ok = false;
-        r.query_id = *(uint32_t *)list_get(vals, 0);
-        r.err = (t_fs_error)(*(uint8_t *)list_get(vals, 1));
-    }
-    else if (cod == FS_RTA_READ_OK)
-    {
-        r.ok = true;
-        r.es_read = true;
-        r.query_id = *(uint32_t *)list_get(vals, 0);
-        r.data = strdup((char *)list_get(vals, 1));
-    }
-    else
-    {
-        r.ok = false;
-        r.err = 255;
-    }
-
-    list_destroy_and_destroy_elements(vals, free);
-    return r;
-}
-
-void worker_enviar_error_master(int sock_master, uint32_t query_id, t_fs_error err)
-{
-    t_paquete *p = crear_paquete(WORKER_FS_ERROR);
-    agregar_a_paquete(p, &query_id, sizeof(uint32_t));
-    uint8_t e = (uint8_t)err;
-    agregar_a_paquete(p, &e, sizeof(uint8_t));
-    enviar_paquete(p, sock_master);
-    eliminar_paquete(p);
-}
-
-bool worker_chequear_rta_y_abort(int sock_master, t_fs_resp r, t_log *logger)
-{
-    if (r.ok)
-        return false;
-    log_error(logger, "Storage devolvio error %d para query %u", r.err, r.query_id);
-    worker_enviar_error_master(sock_master, r.query_id, r.err);
-    return true;
-}
 
 void flush_por_desalojo(PCB *pcb, int conexion_storage, t_log *logger)
 {
@@ -158,6 +96,7 @@ void flush_por_desalojo(PCB *pcb, int conexion_storage, t_log *logger)
                                          memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK,
                                          TAM_BLOCK, operacion);
                 free(file_tag);
+                t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
                 pagina->modificado = false;
             }
         }
@@ -334,8 +273,9 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
         //
         enviar_instruccion(conexion_storage, token, 7);
         printf("Instrucción enviada: %s\n", token->instruccion);
-
+        log_info(logger,"SE ROMPE ACA");
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
+        log_info(logger,"SE ROMPE ACA2");
         if (worker_chequear_rta_y_abort(conexion_master, r, logger))
             return;
     }
@@ -345,11 +285,11 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
         t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         llenar_tabla_de_paginas(tabla_aux->tabla_de_paginas, token->tamanio / TAM_BLOCK);
         // mostra la tabla de paginas
-        for (int i = 0; i < list_size(tabla_aux->tabla_de_paginas); i++)
-        {
-            t_pagina *pagina = list_get(tabla_aux->tabla_de_paginas, i);
-            printf("Pagina %d: %d\n bit uso: %d bit modificado: %d\n bit presencia: %d\n ", pagina->nro_pagina, pagina->nro_marco, pagina->uso, pagina->modificado, pagina->presencia);
-        }
+        //for (int i = 0; i < list_size(tabla_aux->tabla_de_paginas); i++)
+       // {
+        //    t_pagina *pagina = list_get(tabla_aux->tabla_de_paginas, i);
+        //    printf("Pagina %d: %d\n bit uso: %d bit modificado: %d\n bit presencia: %d\n ", pagina->nro_pagina, pagina->nro_marco, pagina->uso, pagina->modificado, pagina->presencia);
+        //}
         printf("Tabla de paginas actualizada para query %d\n", pcb->id);
         //
         token->query_id = pcb->id;
@@ -479,6 +419,10 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
                 log_info(logger, "DEBUG");
                 uint8_t operacion = 66;
                 enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK, operacion);
+                t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
+                log_info(logger,"SE ROMPE ACA2");
+                token->query_id = pcb->id;
+                if (worker_chequear_rta_y_abort_flush(conexion_master, r, logger, token->query_id)) return;
                 log_info(logger, COLOR_MAGENTA "Haciendo flush de la pagina %d" COLOR_RESET, pagina->nro_pagina);
                 pagina->modificado = false;
             }

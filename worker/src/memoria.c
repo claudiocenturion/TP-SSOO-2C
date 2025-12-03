@@ -1,5 +1,6 @@
 #include "memoria.h"
 #include <string.h>
+#include "errores_storage.h"
 
 extern int RETARDO_MEMORIA;
 extern int TAM_BLOCK;
@@ -130,7 +131,7 @@ int reemplazo_clock(t_log* logger, int conexion_storage){
     pagina_a_limpiar->nro_marco = -1;
     pagina_a_limpiar->modificado = false;
 
-    enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre);
+    enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre, logger);
     log_info(logger, "Pagina %d limpiada de la tabla de paginas", nro_pagina_a_limpiar);
 
     log_info(logger, "Limpiando marco %d: %s %s, Pagina %d", marco_libre, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar);
@@ -164,7 +165,7 @@ int reemplazo_lru(int conexion_storage, t_log* logger) {
     pag->modificado = false;
 
     if (victima->modificado) {
-        enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre);
+        enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre, logger);
     }
 
     free(victima->file);
@@ -292,18 +293,21 @@ void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int n
         agregar_a_paquete(paquete, contenido_pagina, tam_bloque);
         //lo que sea
         agregar_a_paquete(paquete, &operacion, sizeof(uint8_t));
+    
 
         enviar_paquete(paquete, conexion_storage);
         eliminar_paquete(paquete);
 }
 
-void enviar_pagina_desde_marco(int conexion_storage,char* file, char* tag, int nro_pagina, int nro_marco){
+void enviar_pagina_desde_marco(int conexion_storage,char* file, char* tag, int nro_pagina, int nro_marco, t_log* logger){
     char* pagina = malloc(TAM_BLOCK);
     memcpy(pagina, memoria->memoria_interna + (nro_marco * TAM_BLOCK), TAM_BLOCK);
     
     printf(COLOR_CIAN "=== Enviando pagina %d (marco %d) de %s:%s ===\n" COLOR_RESET, nro_pagina, nro_marco, file, tag);
     uint8_t operacion = 91;
     enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, pagina, TAM_BLOCK, operacion);
+    t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
+    //error si o no?
     free(pagina);
 }
 
