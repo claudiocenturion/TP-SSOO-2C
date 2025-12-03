@@ -322,7 +322,7 @@ void pedir_pagina_al_storage(int conexion_storage, char* file, char* tag, int nr
     eliminar_paquete(paquete);
 }
 
-void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido, char* file, char* tag) {
+int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido, char* file, char* tag) {
     int tamanio_contenido = strlen(contenido);
     int nro_pagina = obtener_nro_pagina(direccion_logica, TAM_BLOCK);
     int desplazamiento = obtener_desplazamiento(direccion_logica, TAM_BLOCK);
@@ -338,6 +338,7 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
         t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
         if(pagina == NULL){
             log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina);
+            return 1;
         }
         log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d: %d" COLOR_RESET, nro_pagina, pagina->nro_marco);
         
@@ -391,6 +392,7 @@ void escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* 
         nro_pagina++;
         desplazamiento = 0;
     }
+    return 0;
 }
 
 
@@ -418,6 +420,7 @@ char* leer_de_memoria(
         t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
         if(pagina == NULL){
             log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina);
+            return NULL;
         }
         if (pagina->presencia == false) {
             log_info(logger, COLOR_ROJO "Page fault en pagina %d — solicitando bloque al Storage (READ)" COLOR_RESET, nro_pagina);

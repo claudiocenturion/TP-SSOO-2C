@@ -14,87 +14,96 @@
 #include "commons/collections/list.h"
 #include "commons/bitarray.h"
 #include "commons/string.h"
-#define COLOR_RESET   "\033[0m"
-#define COLOR_ROJO    "\033[1;31m"
-#define COLOR_VERDE   "\033[1;32m"
+#define COLOR_RESET "\033[0m"
+#define COLOR_ROJO "\033[1;31m"
+#define COLOR_VERDE "\033[1;32m"
 #define COLOR_AMARILLO "\033[1;33m"
-#define COLOR_AZUL    "\033[1;34m"
+#define COLOR_AZUL "\033[1;34m"
 #define COLOR_MAGENTA "\033[1;35m"
-#define COLOR_CIAN    "\033[1;36m"
+#define COLOR_CIAN "\033[1;36m"
 #define WORKER_FS_ERROR 150
-t_memoria* memoria;
+t_memoria *memoria;
 
-t_marco* tabla_de_marcos;
+t_marco *tabla_de_marcos;
 
-
-t_list* lista_de_tabla_de_paginas;
+t_list *lista_de_tabla_de_paginas;
 
 // Variables globales de configuración
-t_config* config;
-char* PUERTO_MASTER;
-char* IP_MASTER;
-char* LOG_LEVEL;
-char* PUERTO_STORAGE;
-char* IP_STORAGE;
+t_config *config;
+char *PUERTO_MASTER;
+char *IP_MASTER;
+char *LOG_LEVEL;
+char *PUERTO_STORAGE;
+char *IP_STORAGE;
 int TAM_MEMORIA = 0;
 int RETARDO_MEMORIA;
-char* ALGORITMO_REEMPLAZO;
-char* PATH_SCRIPTS;
+char *ALGORITMO_REEMPLAZO;
+char *PATH_SCRIPTS;
 int CANT_MARCOS;
 uint32_t TAM_BLOCK;
-uint8_t PC = 0; 
+uint8_t PC = 0;
 
 bool detener_ejecucion = false;
 pthread_mutex_t mutex_control = PTHREAD_MUTEX_INITIALIZER;
 
-t_list* cola_pendiente;
+t_list *cola_pendiente;
 pthread_mutex_t mutex_pending = PTHREAD_MUTEX_INITIALIZER;
 sem_t sem_pending;
 
-typedef struct {
+typedef struct
+{
     int conexion_master;
     int conexion_storage;
-    t_log* logger;
+    t_log *logger;
 } hilos_args;
 
-t_bitarray* bitarray_memoria;
-typedef struct {
+t_bitarray *bitarray_memoria;
+typedef struct
+{
     bool ok;
     bool es_read;
     uint32_t query_id;
     t_fs_error err;
-    char* data; // si es_read
+    char *data; // si es_read
 } t_fs_resp;
 
-void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage);
-void* hilo_escucha_master(void* arg);
-void* hilo_ejecutor(void* arg);
-void ciclo_worker(int conexion_master, int conexion_storage, t_log* logger);
-void inicializar_configuracion(t_config* config_file);
-void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_master, PCB* pcb, t_log* logger);
-t_fs_resp worker_recibir_rta_storage(int sock_storage, t_log* logger);
+void leer_archivo_query(PCB *query_ejecutar, t_log *logger, int conexion_master, int conexion_storage);
+void *hilo_escucha_master(void *arg);
+void *hilo_ejecutor(void *arg);
+void ciclo_worker(int conexion_master, int conexion_storage, t_log *logger);
+void inicializar_configuracion(t_config *config_file);
+void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_master, PCB *pcb, t_log *logger);
+t_fs_resp worker_recibir_rta_storage(int sock_storage, t_log *logger);
 void worker_enviar_error_master(int sock_master, uint32_t query_id, t_fs_error err);
-bool worker_chequear_rta_y_abort(int sock_master, t_fs_resp r, t_log* logger);
+bool worker_chequear_rta_y_abort(int sock_master, t_fs_resp r, t_log *logger);
 
-t_fs_resp worker_recibir_rta_storage(int sock_storage, t_log* logger) {
+t_fs_resp worker_recibir_rta_storage(int sock_storage, t_log *logger)
+{
     t_fs_resp r = {0};
 
     int cod = recibir_operacion(sock_storage);
-    t_list* vals = recibir_paquete(sock_storage);
+    t_list *vals = recibir_paquete(sock_storage);
 
-    if (cod == FS_RTA_OK) {
+    if (cod == FS_RTA_OK)
+    {
         r.ok = true;
-        r.query_id = *(uint32_t*)list_get(vals, 0);
-    } else if (cod == FS_RTA_ERROR) {
+        r.query_id = *(uint32_t *)list_get(vals, 0);
+    }
+    else if (cod == FS_RTA_ERROR)
+    {
         r.ok = false;
-        r.query_id = *(uint32_t*)list_get(vals, 0);
-        r.err = (t_fs_error)(*(uint8_t*)list_get(vals, 1));
-    } else if (cod == FS_RTA_READ_OK) {
+        r.query_id = *(uint32_t *)list_get(vals, 0);
+        r.err = (t_fs_error)(*(uint8_t *)list_get(vals, 1));
+    }
+    else if (cod == FS_RTA_READ_OK)
+    {
         r.ok = true;
         r.es_read = true;
-        r.query_id = *(uint32_t*)list_get(vals, 0);
-        r.data = strdup((char*)list_get(vals, 1));
-    } else {
+        r.query_id = *(uint32_t *)list_get(vals, 0);
+        r.data = strdup((char *)list_get(vals, 1));
+    }
+    else
+    {
         r.ok = false;
         r.err = 255;
     }
@@ -103,8 +112,9 @@ t_fs_resp worker_recibir_rta_storage(int sock_storage, t_log* logger) {
     return r;
 }
 
-void worker_enviar_error_master(int sock_master, uint32_t query_id, t_fs_error err) {
-    t_paquete* p = crear_paquete(WORKER_FS_ERROR);
+void worker_enviar_error_master(int sock_master, uint32_t query_id, t_fs_error err)
+{
+    t_paquete *p = crear_paquete(WORKER_FS_ERROR);
     agregar_a_paquete(p, &query_id, sizeof(uint32_t));
     uint8_t e = (uint8_t)err;
     agregar_a_paquete(p, &e, sizeof(uint8_t));
@@ -112,37 +122,43 @@ void worker_enviar_error_master(int sock_master, uint32_t query_id, t_fs_error e
     eliminar_paquete(p);
 }
 
-bool worker_chequear_rta_y_abort(int sock_master, t_fs_resp r, t_log* logger) {
-    if (r.ok) return false;
+bool worker_chequear_rta_y_abort(int sock_master, t_fs_resp r, t_log *logger)
+{
+    if (r.ok)
+        return false;
     log_error(logger, "Storage devolvio error %d para query %u", r.err, r.query_id);
     worker_enviar_error_master(sock_master, r.query_id, r.err);
     return true;
 }
 
-void flush_por_desalojo(PCB* pcb, int conexion_storage, t_log* logger) {
+void flush_por_desalojo(PCB *pcb, int conexion_storage, t_log *logger)
+{
     log_info(logger, COLOR_ROJO "INICIANDO FLUSH POR DESALOJO de Query %d" COLOR_RESET, pcb->id);
 
-    
-    for (int i = 0; i < list_size(lista_de_tabla_de_paginas); i++) {
-        t_tabla* tabla = list_get(lista_de_tabla_de_paginas, i);
-        if (tabla->query_id != pcb->id) {
+    for (int i = 0; i < list_size(lista_de_tabla_de_paginas); i++)
+    {
+        t_tabla *tabla = list_get(lista_de_tabla_de_paginas, i);
+        if (tabla->query_id != pcb->id)
+        {
             continue;
         }
         log_info(logger, "Flush de File:Tag = %s:%s (Query %d)", tabla->file, tabla->tag, pcb->id);
-        for (int j = 0; j < list_size(tabla->tabla_de_paginas); j++) {
-            t_pagina* pagina = list_get(tabla->tabla_de_paginas, j);
+        for (int j = 0; j < list_size(tabla->tabla_de_paginas); j++)
+        {
+            t_pagina *pagina = list_get(tabla->tabla_de_paginas, j);
 
-            if (pagina->modificado) {
-            log_info(logger, COLOR_MAGENTA "Flush página %d → marco %d (modificado)" COLOR_RESET,pagina->nro_pagina, pagina->nro_marco);
+            if (pagina->modificado)
+            {
+                log_info(logger, COLOR_MAGENTA "Flush página %d → marco %d (modificado)" COLOR_RESET, pagina->nro_pagina, pagina->nro_marco);
 
-                uint8_t operacion = 66;  
-                char* file_tag = string_from_format("%s:%s", tabla->file, tabla->tag);
+                uint8_t operacion = 66;
+                char *file_tag = string_from_format("%s:%s", tabla->file, tabla->tag);
 
-                enviar_pagina_al_storage(conexion_storage,tabla->file,tabla->tag, pagina->nro_pagina,
-                    memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK,
-                    TAM_BLOCK,operacion);
+                enviar_pagina_al_storage(conexion_storage, tabla->file, tabla->tag, pagina->nro_pagina,
+                                         memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK,
+                                         TAM_BLOCK, operacion);
                 free(file_tag);
-                pagina->modificado = false; 
+                pagina->modificado = false;
             }
         }
     }
@@ -150,9 +166,11 @@ void flush_por_desalojo(PCB* pcb, int conexion_storage, t_log* logger) {
     log_info(logger, COLOR_VERDE "FLUSH POR DESALOJO COMPLETADO para Query %d" COLOR_RESET, pcb->id);
 }
 
-void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage) {
-    FILE* archivo = fopen(query_ejecutar->path_query, "r");
-    if (!archivo) {
+void leer_archivo_query(PCB *query_ejecutar, t_log *logger, int conexion_master, int conexion_storage)
+{
+    FILE *archivo = fopen(query_ejecutar->path_query, "r");
+    if (!archivo)
+    {
         log_error(logger, "No se pudo abrir el archivo %s", query_ejecutar->path_query);
         return;
     }
@@ -163,17 +181,20 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
     int linea_actual = 0;
 
     // Restaurar el PC
-    while (linea_actual < query_ejecutar->pc && fgets(linea, sizeof(linea), archivo) != NULL) {
+    while (linea_actual < query_ejecutar->pc && fgets(linea, sizeof(linea), archivo) != NULL)
+    {
         linea_actual++;
     }
 
-    while (fgets(linea, sizeof(linea), archivo) != NULL) {
+    while (fgets(linea, sizeof(linea), archivo) != NULL)
+    {
 
         pthread_mutex_lock(&mutex_control);
         bool stop = detener_ejecucion;
         pthread_mutex_unlock(&mutex_control);
 
-        if (stop) {
+        if (stop)
+        {
             log_warning(logger, "Desalojo detectado durante la ejecución de %d", query_ejecutar->id);
             flush_por_desalojo(query_ejecutar, conexion_storage, logger);
             enviar_pcb(conexion_master, query_ejecutar, 99);
@@ -189,48 +210,57 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
 
         linea[strcspn(linea, "\r\n")] = '\0';
 
-        probando* token = calloc(1, sizeof(probando));
-        if (!token) {
+        probando *token = calloc(1, sizeof(probando));
+        if (!token)
+        {
             log_error(logger, "No se pudo reservar memoria para token");
             break;
         }
 
         token->instruccion = strtok(linea, " ");
-        if (!token->instruccion) {
+        if (!token->instruccion)
+        {
             free(token);
             continue;
         }
 
         // según la instrucción, parseamos los parámetros correctos
-        if (strcmp(token->instruccion, "CREATE") == 0) {
+        if (strcmp(token->instruccion, "CREATE") == 0)
+        {
             token->file_tag = strtok(NULL, " ");
-        } 
-        else if (strcmp(token->instruccion, "TRUNCATE") == 0) {
+        }
+        else if (strcmp(token->instruccion, "TRUNCATE") == 0)
+        {
             token->file_tag = strtok(NULL, " ");
-            char* tamanio_str = strtok(NULL, " ");
+            char *tamanio_str = strtok(NULL, " ");
             token->tamanio = tamanio_str ? atoi(tamanio_str) : 0;
-        } 
-        else if (strcmp(token->instruccion, "WRITE") == 0) {
+        }
+        else if (strcmp(token->instruccion, "WRITE") == 0)
+        {
             token->file_tag = strtok(NULL, " ");
             token->direccion = strtok(NULL, " ");
             token->contenido = strtok(NULL, " ");
-        } 
-        else if (strcmp(token->instruccion, "READ") == 0) {
+        }
+        else if (strcmp(token->instruccion, "READ") == 0)
+        {
             token->file_tag = strtok(NULL, " ");
             token->direccion = strtok(NULL, " ");
-            char* tamanio_str = strtok(NULL, " ");
+            char *tamanio_str = strtok(NULL, " ");
             token->tamanio = tamanio_str ? atoi(tamanio_str) : 0;
-        } 
-        else if (strcmp(token->instruccion, "TAG") == 0) {
+        }
+        else if (strcmp(token->instruccion, "TAG") == 0)
+        {
             token->file_tag = strtok(NULL, " ");
             token->file_tag_destino = strtok(NULL, " ");
-        } 
+        }
         else if (strcmp(token->instruccion, "COMMIT") == 0 ||
                  strcmp(token->instruccion, "FLUSH") == 0 ||
-                 strcmp(token->instruccion, "DELETE") == 0) {
+                 strcmp(token->instruccion, "DELETE") == 0)
+        {
             token->file_tag = strtok(NULL, " ");
-        } 
-        else if (strcmp(token->instruccion, "END") == 0) {
+        }
+        else if (strcmp(token->instruccion, "END") == 0)
+        {
             // no tiene parámetros
         }
         log_info(logger, "Ejecutando instrucción: %s", token->instruccion);
@@ -244,12 +274,11 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
         printf("file_tag_destino: %s\n", token->file_tag_destino);
         token->file = NULL;
         token->tag = NULL;
-        if (token->file_tag) {
+        if (token->file_tag)
+        {
             token->file = strtok(token->file_tag, ":");
             token->tag = strtok(NULL, ":");
         }
-
-        
 
         ejecutar_instrucciones(token, conexion_storage, conexion_master, query_ejecutar, logger);
 
@@ -266,54 +295,59 @@ void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master,
     send(conexion_master, &op, sizeof(uint32_t), 0);
     log_info(logger, COLOR_VERDE "Query %d finalizada correctamente" COLOR_RESET, query_ejecutar->id);
     send(conexion_master, &query_ejecutar->id, sizeof(uint8_t), 0);
-    
 
     free(query_ejecutar->path_query);
     free(query_ejecutar);
 }
 
-t_tabla* buscar_tabla_de_paginas(uint16_t query_id){
-    for(int i = 0; i < list_size(lista_de_tabla_de_paginas); i++){
-        t_tabla* tabla_de_paginas = list_get(lista_de_tabla_de_paginas, i);
-        if(tabla_de_paginas->query_id == query_id){
+t_tabla *buscar_tabla_de_paginas(uint16_t query_id)
+{
+    for (int i = 0; i < list_size(lista_de_tabla_de_paginas); i++)
+    {
+        t_tabla *tabla_de_paginas = list_get(lista_de_tabla_de_paginas, i);
+        if (tabla_de_paginas->query_id == query_id)
+        {
             return tabla_de_paginas;
         }
     }
     return NULL;
 }
 
-
-
-void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_master, PCB* pcb, t_log* logger){
-    if (!token || !token->instruccion) return;
-    if(strcmp(token->instruccion, "CREATE") == 0){
+void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_master, PCB *pcb, t_log *logger)
+{
+    if (!token || !token->instruccion)
+        return;
+    if (strcmp(token->instruccion, "CREATE") == 0)
+    {
         t_tabla *tabla_de_paginas = malloc(sizeof(t_tabla));
         tabla_de_paginas->file = strdup(token->file);
         tabla_de_paginas->tag = strdup(token->tag);
         tabla_de_paginas->query_id = pcb->id;
         tabla_de_paginas->tabla_de_paginas = list_create();
         list_add(lista_de_tabla_de_paginas, tabla_de_paginas);
-        printf("Tabla de paginas creada para query %d y file:%s tag:%s\n", pcb->id,token->file,token->tag); 
+        printf("Tabla de paginas creada para query %d y file:%s tag:%s\n", pcb->id, token->file, token->tag);
         uint32_t op_create = 7;
-        //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+        // send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
         //
         token->query_id = pcb->id;
 
-    
         //
         enviar_instruccion(conexion_storage, token, 7);
         printf("Instrucción enviada: %s\n", token->instruccion);
 
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
-        if (worker_chequear_rta_y_abort(conexion_master, r, logger)) return;
-
-    } else if(strcmp(token->instruccion, "TRUNCATE") == 0){
+        if (worker_chequear_rta_y_abort(conexion_master, r, logger))
+            return;
+    }
+    else if (strcmp(token->instruccion, "TRUNCATE") == 0)
+    {
         uint32_t op_create = 8;
-        t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
-        llenar_tabla_de_paginas(tabla_aux->tabla_de_paginas, token->tamanio/TAM_BLOCK);
-        //mostra la tabla de paginas
-        for(int i = 0; i < list_size(tabla_aux->tabla_de_paginas); i++){
-            t_pagina* pagina = list_get(tabla_aux->tabla_de_paginas, i);
+        t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        llenar_tabla_de_paginas(tabla_aux->tabla_de_paginas, token->tamanio / TAM_BLOCK);
+        // mostra la tabla de paginas
+        for (int i = 0; i < list_size(tabla_aux->tabla_de_paginas); i++)
+        {
+            t_pagina *pagina = list_get(tabla_aux->tabla_de_paginas, i);
             printf("Pagina %d: %d\n bit uso: %d bit modificado: %d\n bit presencia: %d\n ", pagina->nro_pagina, pagina->nro_marco, pagina->uso, pagina->modificado, pagina->presencia);
         }
         printf("Tabla de paginas actualizada para query %d\n", pcb->id);
@@ -323,61 +357,78 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         enviar_instruccion(conexion_storage, token, 8);
 
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
-        if (worker_chequear_rta_y_abort(conexion_master, r, logger)) return;
-
-    } else if(strcmp(token->instruccion, "WRITE") == 0){
-        t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        if (worker_chequear_rta_y_abort(conexion_master, r, logger))
+            return;
+    }
+    else if (strcmp(token->instruccion, "WRITE") == 0)
+    {
+        t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         log_info(logger, "La tabla tiene direcccion %p", tabla_aux);
         log_info(logger, "El file es : %s y el tag es: %s", token->file, token->tag);
         log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_aux->file, tabla_aux->tag);
-        escribir_contenido_en_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->contenido, token->file, token->tag);
-        
+        int resultado =escribir_contenido_en_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->contenido, token->file, token->tag);
+        log_info(logger, "QUERY ID %d",token->query_id);
+        if(resultado == 1){
+            token->query_id = pcb->id;
+            worker_enviar_error_master(conexion_master, token->query_id, FS_ERR_FUERA_DE_LIMITE);
+        }
+        printf(COLOR_AMARILLO"RESULTADO ES %d"COLOR_RESET, resultado);
         printf("Memoria interna: %s\n", memoria->memoria_interna);
-        
-    } else if(strcmp(token->instruccion, "READ") == 0){
+    }
+    else if (strcmp(token->instruccion, "READ") == 0)
+    {
         uint32_t op_create = 10;
         //
         token->query_id = pcb->id;
         //
         enviar_instruccion(conexion_storage, token, 10);
-        t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
-        char* contenido = leer_de_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->tamanio, token->file, token->tag);
+        t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        char *contenido = leer_de_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->tamanio, token->file, token->tag);
+        if(contenido == NULL){
+            token->query_id = pcb->id;
+            worker_enviar_error_master(conexion_master, token->query_id, FS_ERR_FUERA_DE_LIMITE);
+            return;
+        }
         log_info(logger, COLOR_VERDE "Contenido leido: %s" COLOR_RESET, contenido);
         int cod_op = 100;
-        t_paquete* paquete = crear_paquete(cod_op);
+        t_paquete *paquete = crear_paquete(cod_op);
 
         agregar_a_paquete(paquete, &(pcb->id), sizeof(uint32_t));
-        agregar_a_paquete(paquete, contenido, strlen(contenido)+1);
-        //mandame el file y el tag
-        agregar_a_paquete(paquete, token->file, strlen(token->file)+1);
-        agregar_a_paquete(paquete, token->tag, strlen(token->tag)+1);
+        agregar_a_paquete(paquete, contenido, strlen(contenido) + 1);
+        // mandame el file y el tag
+        agregar_a_paquete(paquete, token->file, strlen(token->file) + 1);
+        agregar_a_paquete(paquete, token->tag, strlen(token->tag) + 1);
         enviar_paquete(paquete, conexion_master);
         free(contenido);
         eliminar_paquete(paquete);
-    } else if(strcmp(token->instruccion, "TAG") == 0){
-        t_tabla* tabla_origen = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
-        if(tabla_origen == NULL){
+    }
+    else if (strcmp(token->instruccion, "TAG") == 0)
+    {
+        t_tabla *tabla_origen = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        if (tabla_origen == NULL)
+        {
             log_error(logger, "Tabla de paginas no encontrada");
             return;
         }
-        
+
         log_info(logger, " - file_destino: %s", token->file_tag_destino);
-        char* file_destino_aux = strdup(token->file_tag_destino);
-        //separame el file_destino_aux en file y tag
-        char* file_destino = strtok(file_destino_aux, ":");
-        char* tag_destino = strtok(NULL, ":");
+        char *file_destino_aux = strdup(token->file_tag_destino);
+        // separame el file_destino_aux en file y tag
+        char *file_destino = strtok(file_destino_aux, ":");
+        char *tag_destino = strtok(NULL, ":");
         log_info(logger, " - file: %s", file_destino);
         log_info(logger, " - tag: %s", tag_destino);
-        t_tabla* tabla_destino = duplicar_tabla_de_paginas(tabla_origen);
+        t_tabla *tabla_destino = duplicar_tabla_de_paginas(tabla_origen);
         tabla_destino->file = strdup(file_destino);
         tabla_destino->tag = strdup(tag_destino);
-        //printea toda la tabla de pagina destino, dame el nro de pagina y el nro de marco
-        for(int i = 0; i < list_size(tabla_destino->tabla_de_paginas); i++){
-            t_pagina* pagina = list_get(tabla_destino->tabla_de_paginas, i);
+        // printea toda la tabla de pagina destino, dame el nro de pagina y el nro de marco
+        for (int i = 0; i < list_size(tabla_destino->tabla_de_paginas); i++)
+        {
+            t_pagina *pagina = list_get(tabla_destino->tabla_de_paginas, i);
             log_info(logger, "Pagina %d: %d", pagina->nro_pagina, pagina->nro_marco);
             printf("Pagina %d: %d\n", pagina->nro_pagina, pagina->nro_marco);
         }
-        //list_add(lista_de_tabla_de_paginas, tabla_destino);
+        // list_add(lista_de_tabla_de_paginas, tabla_destino);
         uint32_t op_create = 11;
         //
         token->query_id = pcb->id;
@@ -385,132 +436,150 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         enviar_instruccion(conexion_storage, token, 11);
 
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
-        if (worker_chequear_rta_y_abort(conexion_master, r, logger)) return;
+        if (worker_chequear_rta_y_abort(conexion_master, r, logger))
+            return;
     }
-    else if(strcmp(token->instruccion, "COMMIT") == 0){
+    else if (strcmp(token->instruccion, "COMMIT") == 0)
+    {
         uint32_t op_create = 12;
         //
         token->query_id = pcb->id;
         //
         enviar_instruccion(conexion_storage, token, 12);
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
-        if (worker_chequear_rta_y_abort(conexion_master, r, logger)) return;
+        if (worker_chequear_rta_y_abort(conexion_master, r, logger))
+            return;
     }
-    else if(strcmp(token->instruccion, "FLUSH") == 0){
-        t_tabla* tabla_auxx = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+    else if (strcmp(token->instruccion, "FLUSH") == 0)
+    {
+        t_tabla *tabla_auxx = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_auxx->file, tabla_auxx->tag);
-        //mostra la direccion de la tabla de paginas
+        // mostra la direccion de la tabla de paginas
         log_info(logger, "Direccion de la tabla de paginas: %p", tabla_auxx);
-        if(tabla_auxx == NULL){
+        if (tabla_auxx == NULL)
+        {
             log_error(logger, "Tabla de paginas no encontrada");
             return;
         }
-        for(int i = 0; i < list_size(tabla_auxx->tabla_de_paginas); i++){
-            t_pagina* pagina = list_get(tabla_auxx->tabla_de_paginas, i);
-            if(pagina == NULL){
+        for (int i = 0; i < list_size(tabla_auxx->tabla_de_paginas); i++)
+        {
+            t_pagina *pagina = list_get(tabla_auxx->tabla_de_paginas, i);
+            if (pagina == NULL)
+            {
                 log_error(logger, "Pagina no encontrada");
                 return;
             }
             log_info(logger, "Pagina %d", pagina->nro_pagina);
-            //loguea el bit modificado de la pagina
+            // loguea el bit modificado de la pagina
             log_info(logger, "Bit modificado de la pagina %d: %d", pagina->nro_pagina, pagina->modificado);
-            if(pagina->modificado == true){
-               // memcpy(memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK);
-                //loguea el contenido pero antes guardalo en una variable
-                log_info(logger,"DEBUG");
+            if (pagina->modificado == true)
+            {
+                // memcpy(memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK);
+                // loguea el contenido pero antes guardalo en una variable
+                log_info(logger, "DEBUG");
                 uint8_t operacion = 66;
                 enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK, operacion);
-               log_info(logger,COLOR_MAGENTA "Haciendo flush de la pagina %d" COLOR_RESET, pagina->nro_pagina); 
-               pagina->modificado = false;
+                log_info(logger, COLOR_MAGENTA "Haciendo flush de la pagina %d" COLOR_RESET, pagina->nro_pagina);
+                pagina->modificado = false;
             }
         }
         uint32_t op_create = 13;
-        //enviar_instruccion(conexion_storage, token, 13);
+        // enviar_instruccion(conexion_storage, token, 13);
     }
-    else if(strcmp(token->instruccion, "DELETE") == 0){
+    else if (strcmp(token->instruccion, "DELETE") == 0)
+    {
         uint32_t op_create = 14;
         //
         token->query_id = pcb->id;
         //
         enviar_instruccion(conexion_storage, token, 14);
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
-        if (worker_chequear_rta_y_abort(conexion_master, r, logger)) return;
+        if (worker_chequear_rta_y_abort(conexion_master, r, logger))
+            return;
     }
 }
 
-void* hilo_escucha_master(void* arg) {
-    hilos_args* args = (hilos_args*) arg;
+void *hilo_escucha_master(void *arg)
+{
+    hilos_args *args = (hilos_args *)arg;
     int conexion_master = args->conexion_master;
-    t_log* logger = args->logger;
+    t_log *logger = args->logger;
 
-    while (1) {
+    while (1)
+    {
         uint32_t codigo;
         int recv_bytes = recv(conexion_master, &codigo, sizeof(uint32_t), MSG_WAITALL);
-        if (recv_bytes <= 0) {
+        if (recv_bytes <= 0)
+        {
             log_error(logger, "Desconectado del master o error en recv");
             break;
         }
 
-        switch (codigo) {
-            case DESALOJO: 
-                log_warning(logger, "Recibí señal de DESALOJO del master");
-                
-                pthread_mutex_lock(&mutex_control);
-                detener_ejecucion = true;
-                pthread_mutex_unlock(&mutex_control);
-                break;
+        switch (codigo)
+        {
+        case DESALOJO:
+            log_warning(logger, "Recibí señal de DESALOJO del master");
 
-            case QUERY_PATH2: {
-                PCB* pcb = recibir_pcb(conexion_master);
-                if (!pcb) {
-                    log_error(logger, "recibir_pcb devolvió NULL");
-                    break;
-                }
-                
-                pthread_mutex_lock(&mutex_pending);
-                list_add(cola_pendiente, pcb);
-                pthread_mutex_unlock(&mutex_pending);
-                sem_post(&sem_pending);
-                log_info(logger, "Nueva QUERY %d recibida y en la cola: %s", pcb->id, pcb->path_query);
+            pthread_mutex_lock(&mutex_control);
+            detener_ejecucion = true;
+            pthread_mutex_unlock(&mutex_control);
+            break;
+
+        case QUERY_PATH2:
+        {
+            PCB *pcb = recibir_pcb(conexion_master);
+            if (!pcb)
+            {
+                log_error(logger, "recibir_pcb devolvió NULL");
                 break;
             }
 
-            default:
-                log_warning(logger, "Código desconocido recibido: %d", codigo);
-                break;
+            pthread_mutex_lock(&mutex_pending);
+            list_add(cola_pendiente, pcb);
+            pthread_mutex_unlock(&mutex_pending);
+            sem_post(&sem_pending);
+            log_info(logger, "Nueva QUERY %d recibida y en la cola: %s", pcb->id, pcb->path_query);
+            break;
+        }
+
+        default:
+            log_warning(logger, "Código desconocido recibido: %d", codigo);
+            break;
         }
     }
     return NULL;
 }
 
-void* hilo_ejecutor(void* arg) {
-    hilos_args* args = (hilos_args*) arg;
+void *hilo_ejecutor(void *arg)
+{
+    hilos_args *args = (hilos_args *)arg;
     int conexion_master = args->conexion_master;
     int conexion_storage = args->conexion_storage;
-    t_log* logger = args->logger;
+    t_log *logger = args->logger;
 
-    while (1) {
+    while (1)
+    {
         sem_wait(&sem_pending);
 
         pthread_mutex_lock(&mutex_pending);
-        PCB* pcb = (PCB*)list_remove(cola_pendiente, 0);
+        PCB *pcb = (PCB *)list_remove(cola_pendiente, 0);
         pthread_mutex_unlock(&mutex_pending);
 
-        if (!pcb) continue;
+        if (!pcb)
+            continue;
 
         pthread_mutex_lock(&mutex_control);
-        detener_ejecucion = false; 
+        detener_ejecucion = false;
         pthread_mutex_unlock(&mutex_control);
 
-        log_info(logger,COLOR_MAGENTA "Ejecutando query %d: %s" COLOR_RESET, pcb->id, pcb->path_query);
+        log_info(logger, COLOR_MAGENTA "Ejecutando query %d: %s" COLOR_RESET, pcb->id, pcb->path_query);
         leer_archivo_query(pcb, logger, conexion_master, conexion_storage);
-
-        
     }
     return NULL;
 }
 
-void ciclo_worker(int conexion_master, int conexion_storage, t_log* logger) {
+void ciclo_worker(int conexion_master, int conexion_storage, t_log *logger)
+{
     cola_pendiente = list_create();
     sem_init(&sem_pending, 0, 0);
 
@@ -524,13 +593,14 @@ void ciclo_worker(int conexion_master, int conexion_storage, t_log* logger) {
     pthread_join(hilo_exec, NULL);
 
     sem_destroy(&sem_pending);
-    
+
     pthread_mutex_lock(&mutex_pending);
-    list_destroy_and_destroy_elements(cola_pendiente, (void(*)(void*))free);
+    list_destroy_and_destroy_elements(cola_pendiente, (void (*)(void *))free);
     pthread_mutex_unlock(&mutex_pending);
 }
 
-void inicializar_configuracion(t_config* config_file) {
+void inicializar_configuracion(t_config *config_file)
+{
     config = config_file;
     IP_MASTER = config_get_string_value(config, "IP_MASTER");
     PUERTO_MASTER = config_get_string_value(config, "PUERTO_MASTER");
@@ -543,64 +613,72 @@ void inicializar_configuracion(t_config* config_file) {
     PATH_SCRIPTS = config_get_string_value(config, "PATH_SCRIPTS");
 }
 
-int main(int argc, char* argv[]) {
+int main(int argc, char *argv[])
+{
     int *conexion_master = malloc(sizeof(int));
     int *conexion_storage = malloc(sizeof(int));
 
-    char* archivo_config = argv[1];
+    char *archivo_config = argv[1];
     uint16_t id_worker = atoi(argv[2]);
 
-    t_config* config_file = iniciar_config(archivo_config);
+    t_config *config_file = iniciar_config(archivo_config);
     inicializar_configuracion(config_file);
     int levelWorker = level_del_log(LOG_LEVEL);
 
-    t_log* logger =  iniciar_logger("worker.log","WORKER_LOGGER", levelWorker);
+    t_log *logger = iniciar_logger("worker.log", "WORKER_LOGGER", levelWorker);
     log_info(logger, "Hola! Soy un log");
 
     *conexion_master = crear_conexion(IP_MASTER, PUERTO_MASTER);
     *conexion_storage = crear_conexion(IP_STORAGE, PUERTO_STORAGE);
-    
+
     int32_t handshake = WORKER;
     send(*conexion_master, &handshake, sizeof(int32_t), 0);
-    
+
     int32_t result;
     recv(*conexion_master, &result, sizeof(int32_t), MSG_WAITALL);
-    if (result == 0) log_info(logger, "Handshake OK");
-    else log_error(logger, "Handshake ERROR");
+    if (result == 0)
+        log_info(logger, "Handshake OK");
+    else
+        log_error(logger, "Handshake ERROR");
     enviar_identificador(*conexion_master, id_worker);
 
     send(*conexion_storage, &handshake, sizeof(int32_t), 0);
     recv(*conexion_storage, &result, sizeof(int32_t), MSG_WAITALL);
-    if (result == 0) log_info(logger, "Handshake OK");
-    else log_error(logger, "Handshake ERROR");
+    if (result == 0)
+        log_info(logger, "Handshake OK");
+    else
+        log_error(logger, "Handshake ERROR");
 
     uint32_t BLOCK_SIZE = recibir_tamanio_bloque(*conexion_storage);
     TAM_BLOCK = BLOCK_SIZE;
 
     CANT_MARCOS = TAM_MEMORIA / BLOCK_SIZE;
     tabla_de_marcos = calloc(CANT_MARCOS, sizeof(t_marco));
-    for (int i = 0; i < CANT_MARCOS; i++) {
+    for (int i = 0; i < CANT_MARCOS; i++)
+    {
         tabla_de_marcos[i].file = NULL;
         tabla_de_marcos[i].tag = NULL;
         tabla_de_marcos[i].uso = false;
         tabla_de_marcos[i].modificado = false;
     }
     printf("Tabla de marcos inicializada\n");
-    for(int i = 0; i < CANT_MARCOS; i++){
+    for (int i = 0; i < CANT_MARCOS; i++)
+    {
         printf("Marco %d: %s %s\n", i, tabla_de_marcos[i].file, tabla_de_marcos[i].tag);
     }
 
     memoria = inicializar_memoria(TAM_MEMORIA, BLOCK_SIZE, logger);
 
     int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
-    if(marco_libre == -1){
+    if (marco_libre == -1)
+    {
         log_error(logger, "No hay marcos libres");
         return -1;
     }
     log_info(logger, "Marco libre: %d", marco_libre);
 
     enviar_identificador(*conexion_storage, id_worker);
-    
+
     paquete(*conexion_master);
     paquete(*conexion_storage);
 
@@ -608,7 +686,7 @@ int main(int argc, char* argv[]) {
 
     ciclo_worker(*conexion_master, *conexion_storage, logger);
 
-    t_list* lista_conexiones = list_create();
+    t_list *lista_conexiones = list_create();
     list_add(lista_conexiones, conexion_master);
     list_add(lista_conexiones, conexion_storage);
 
