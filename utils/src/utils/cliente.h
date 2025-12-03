@@ -39,6 +39,33 @@ typedef struct {
     t_buffer* buffer;
 } t_paquete;
 
+#include <stdint.h>
+
+typedef enum {
+    FS_RTA_OK      = 200,
+    FS_RTA_ERROR   = 201,
+    FS_RTA_READ_OK = 202
+} op_code_fs_rta;
+
+typedef enum {
+    FS_ERR_NONE = 0,
+
+    FS_ERR_FILETAG_INEXISTENTE      = 36,
+    FS_ERR_FILETAG_PREEXISTE        = 37,
+    FS_ERR_ESPACIO_INSUFICIENTE     = 38,
+    FS_ERR_ESCRITURA_NO_PERMITIDA   = 39,
+    FS_ERR_FUERA_DE_LIMITE          = 40
+} t_fs_error;
+
+/*
+ * Respuesta estándar Storage -> Worker
+ * (para READ_OK se agrega un tercer campo: string data)
+ */
+typedef struct {
+    uint32_t query_id;
+    uint8_t  err;     // t_fs_error (0 si OK)
+} t_fs_error_msg;
+
 int crear_conexion(char* ip, char* puerto);
 void enviar_mensaje(char* mensaje, int socket_cliente);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);

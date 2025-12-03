@@ -22,7 +22,7 @@ extern t_log* logger;
 extern char* PUNTO_MONTAJE;
 extern uint32_t BLOCK_SIZE;
 //t_bitarray* bitmap; 
-#define PHYSICAL_PATH "/home/claudio/storage/physical_blocks"
+#define PHYSICAL_PATH "/home/utnso/storage/physical_blocks"
 
 // Crear un nuevo File:Tag
 void crear_file_tag(char* file, char* tag) {
@@ -507,8 +507,7 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
 void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer, t_log* logger, uint8_t operacion) {
 
     char metadata_path[512];
-    sprintf(metadata_path, "%s/files/%s/%s/metadata.config",
-            PUNTO_MONTAJE, file, tag);
+    sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
 
     t_config* meta = config_create(metadata_path);
     if (!meta) {
@@ -1124,4 +1123,9 @@ void delete_file_tag(const char* file, const char* tag) {
         log_warning(logger, "DELETE: no se pudo eliminar directorio %s: %s", tag_path, strerror(errno));
     }
 
+}
+
+void verificacion_file_tag (char * file , char *tag){
+    char path[512];
+    sprintf(path, "%s/%s/%s",PUNTO_MONTAJE , file, tag);
 }

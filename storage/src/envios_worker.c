@@ -114,6 +114,9 @@ probando* deserializar_instruccion_de_buffer(t_buffer* buffer) {
     desplazamiento += sizeof(uint32_t);
     inst->file_tag_destino = malloc(len_aux);
     memcpy(inst->file_tag_destino, buffer->stream + desplazamiento, len_aux);
+    desplazamiento += len_aux;
+    memcpy(&inst->query_id, buffer->stream + desplazamiento, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
 
     return inst;
 }

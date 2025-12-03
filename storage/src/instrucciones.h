@@ -27,4 +27,5 @@ void flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico,
 void commit_file_tag(const char* file, const char* tag);
 void tag_file(const char* file_origen, const char* tag_origen, const char* file_destino, const char* tag_destino);
 void delete_file_tag(const char* file, const char* tag);
+int buscar_bloque_libre(void);
 #endif

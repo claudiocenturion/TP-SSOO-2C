@@ -33,15 +33,15 @@ void storage_init_config(const char* config_path) {
 
     // superblock (si existe)
     char super_path[512];
-    sprintf(super_path, "%s/superblock.config", PUNTO_MONTAJE);
-    if (access(super_path, F_OK) == 0) {
-        config_superblock = config_create(super_path);
+    //sprintf(super_path, "%s/superblock.config", PUNTO_MONTAJE);
+    //if (access(super_path, F_OK) == 0) {
+        config_superblock = config_create("superblock.config");
         FS_SIZE = config_get_int_value(config_superblock, "FS_SIZE");
         BLOCK_SIZE = config_get_int_value(config_superblock, "BLOCK_SIZE");
-    } else {
-        FS_SIZE = 4096;
-        BLOCK_SIZE = 128;
-    }
+    //} else {
+    //    FS_SIZE = 4096;
+    //  BLOCK_SIZE = 128;
+    //}
 
     int log_level_storage = level_del_log(LOG_LEVEL);
     logger = iniciar_logger("storage.log", "STORAGE", log_level_storage);

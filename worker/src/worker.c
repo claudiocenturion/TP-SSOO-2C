@@ -21,7 +21,7 @@
 #define COLOR_AZUL    "\033[1;34m"
 #define COLOR_MAGENTA "\033[1;35m"
 #define COLOR_CIAN    "\033[1;36m"
-
+#define WORKER_FS_ERROR 150
 t_memoria* memoria;
 
 t_marco* tabla_de_marcos;
@@ -58,6 +58,13 @@ typedef struct {
 } hilos_args;
 
 t_bitarray* bitarray_memoria;
+typedef struct {
+    bool ok;
+    bool es_read;
+    uint32_t query_id;
+    t_fs_error err;
+    char* data; // si es_read
+} t_fs_resp;
 
 void leer_archivo_query(PCB* query_ejecutar, t_log* logger, int conexion_master, int conexion_storage);
 void* hilo_escucha_master(void* arg);
@@ -65,6 +72,52 @@ void* hilo_ejecutor(void* arg);
 void ciclo_worker(int conexion_master, int conexion_storage, t_log* logger);
 void inicializar_configuracion(t_config* config_file);
 void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_master, PCB* pcb, t_log* logger);
+t_fs_resp worker_recibir_rta_storage(int sock_storage, t_log* logger);
+void worker_enviar_error_master(int sock_master, uint32_t query_id, t_fs_error err);
+bool worker_chequear_rta_y_abort(int sock_master, t_fs_resp r, t_log* logger);
+
+t_fs_resp worker_recibir_rta_storage(int sock_storage, t_log* logger) {
+    t_fs_resp r = {0};
+
+    int cod = recibir_operacion(sock_storage);
+    t_list* vals = recibir_paquete(sock_storage);
+
+    if (cod == FS_RTA_OK) {
+        r.ok = true;
+        r.query_id = *(uint32_t*)list_get(vals, 0);
+    } else if (cod == FS_RTA_ERROR) {
+        r.ok = false;
+        r.query_id = *(uint32_t*)list_get(vals, 0);
+        r.err = (t_fs_error)(*(uint8_t*)list_get(vals, 1));
+    } else if (cod == FS_RTA_READ_OK) {
+        r.ok = true;
+        r.es_read = true;
+        r.query_id = *(uint32_t*)list_get(vals, 0);
+        r.data = strdup((char*)list_get(vals, 1));
+    } else {
+        r.ok = false;
+        r.err = 255;
+    }
+
+    list_destroy_and_destroy_elements(vals, free);
+    return r;
+}
+
+void worker_enviar_error_master(int sock_master, uint32_t query_id, t_fs_error err) {
+    t_paquete* p = crear_paquete(WORKER_FS_ERROR);
+    agregar_a_paquete(p, &query_id, sizeof(uint32_t));
+    uint8_t e = (uint8_t)err;
+    agregar_a_paquete(p, &e, sizeof(uint8_t));
+    enviar_paquete(p, sock_master);
+    eliminar_paquete(p);
+}
+
+bool worker_chequear_rta_y_abort(int sock_master, t_fs_resp r, t_log* logger) {
+    if (r.ok) return false;
+    log_error(logger, "Storage devolvio error %d para query %u", r.err, r.query_id);
+    worker_enviar_error_master(sock_master, r.query_id, r.err);
+    return true;
+}
 
 void flush_por_desalojo(PCB* pcb, int conexion_storage, t_log* logger) {
     log_info(logger, COLOR_ROJO "INICIANDO FLUSH POR DESALOJO de Query %d" COLOR_RESET, pcb->id);
@@ -243,8 +296,17 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         printf("Tabla de paginas creada para query %d y file:%s tag:%s\n", pcb->id,token->file,token->tag); 
         uint32_t op_create = 7;
         //send(conexion_storage,&(op_create), sizeof(uint32_t), 0);
+        //
+        token->query_id = pcb->id;
+
+    
+        //
         enviar_instruccion(conexion_storage, token, 7);
         printf("Instrucción enviada: %s\n", token->instruccion);
+
+        t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
+        if (worker_chequear_rta_y_abort(conexion_master, r, logger)) return;
+
     } else if(strcmp(token->instruccion, "TRUNCATE") == 0){
         uint32_t op_create = 8;
         t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
@@ -255,7 +317,14 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
             printf("Pagina %d: %d\n bit uso: %d bit modificado: %d\n bit presencia: %d\n ", pagina->nro_pagina, pagina->nro_marco, pagina->uso, pagina->modificado, pagina->presencia);
         }
         printf("Tabla de paginas actualizada para query %d\n", pcb->id);
+        //
+        token->query_id = pcb->id;
+        //
         enviar_instruccion(conexion_storage, token, 8);
+
+        t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
+        if (worker_chequear_rta_y_abort(conexion_master, r, logger)) return;
+
     } else if(strcmp(token->instruccion, "WRITE") == 0){
         t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         log_info(logger, "La tabla tiene direcccion %p", tabla_aux);
@@ -267,6 +336,9 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         
     } else if(strcmp(token->instruccion, "READ") == 0){
         uint32_t op_create = 10;
+        //
+        token->query_id = pcb->id;
+        //
         enviar_instruccion(conexion_storage, token, 10);
         t_tabla* tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         char* contenido = leer_de_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->tamanio, token->file, token->tag);
@@ -307,11 +379,22 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
         }
         //list_add(lista_de_tabla_de_paginas, tabla_destino);
         uint32_t op_create = 11;
+        //
+        token->query_id = pcb->id;
+        //
         enviar_instruccion(conexion_storage, token, 11);
+
+        t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
+        if (worker_chequear_rta_y_abort(conexion_master, r, logger)) return;
     }
     else if(strcmp(token->instruccion, "COMMIT") == 0){
         uint32_t op_create = 12;
+        //
+        token->query_id = pcb->id;
+        //
         enviar_instruccion(conexion_storage, token, 12);
+        t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
+        if (worker_chequear_rta_y_abort(conexion_master, r, logger)) return;
     }
     else if(strcmp(token->instruccion, "FLUSH") == 0){
         t_tabla* tabla_auxx = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
@@ -346,7 +429,12 @@ void ejecutar_instrucciones(probando* token, int conexion_storage, int conexion_
     }
     else if(strcmp(token->instruccion, "DELETE") == 0){
         uint32_t op_create = 14;
+        //
+        token->query_id = pcb->id;
+        //
         enviar_instruccion(conexion_storage, token, 14);
+        t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
+        if (worker_chequear_rta_y_abort(conexion_master, r, logger)) return;
     }
 }
 

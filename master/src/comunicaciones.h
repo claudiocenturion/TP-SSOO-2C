@@ -13,7 +13,8 @@ typedef enum{
     DESALOJAR =7,
     QUERY_FINISH =10,
     QUERY_DESALOJADA = 99,
-    QUERY_READ = 100
+    QUERY_READ = 100,
+    WORKER_FS_ERROR = 150 
 }op_code_query;
 
 void registrar_modulo(int cliente_fd, int handshake, t_log* logger);

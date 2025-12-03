@@ -10,7 +10,6 @@
 #define COLOR_AZUL    "\033[1;34m"
 #define COLOR_MAGENTA "\033[1;35m"
 #define COLOR_CIAN    "\033[1;36m"
-
 t_list* lista_workers;
 t_list* lista_querys;
 t_queue *cola_ready;
@@ -24,6 +23,7 @@ sem_t sem_replanificar;
 sem_t sem_aging;
 
 extern char* ALGORITMO_PLANIFICACION;	
+PCB* buscar_query_por_id(uint8_t query_id, t_log* logger);
 
 void inicializar_semaforos(void){
     sem_init(&sem_replanificar, 0, 0);
@@ -53,7 +53,21 @@ int hacer_handshake(int socket_cliente, t_log* logger) {
 
     return handshake;
 }
+void enviar_error_a_query_control(uint8_t query_id, uint8_t error_code, t_log* logger) {
+    PCB* q = buscar_query_por_id(query_id, logger);
+    if (!q) {
+        log_error(logger, "No se encontro Query %d para reenviar error %d", query_id, error_code);
+        return;
+    }
 
+    
+    uint32_t cod_op_error = 100;
+    send(q->fd_query, &cod_op_error, sizeof(uint32_t), 0);
+    send(q->fd_query, &error_code, sizeof(uint8_t), 0);
+
+    
+    q->estado = EXIT;
+}
 void error_query(uint8_t query_id, t_log* logger) {
     for (int i = 0; i < list_size(lista_querys); i++) {
         PCB* query_aux = (PCB*)list_get(lista_querys, i);
@@ -104,6 +118,9 @@ void desconectar_modulo(int handshake, int cliente_fd, t_log* logger) {
     } else if(handshake == QUERY){
         for (int i = 0; i < list_size(lista_querys); i++) {
             PCB * query_aux = (PCB*)list_get(lista_querys, i);
+
+
+
             if (query_aux->fd_query == cliente_fd) {
                 if(query_aux->estado == EXEC){
                     worker* worker_aux = buscar_worker_por_query_id(query_aux->id, logger);
@@ -263,11 +280,9 @@ void* atender_cliente(void* args_ptr) {
                     printf("EL PATH ES: %s\n", query_next->path_query);
                     enviar_pcb(worker_terminado->cpu_fd, query_next, query_path);
 
-                    log_info(logger, "Se envia la Query <%d> al Worker <%d>",
-                            query_next->id, worker_terminado->id);
+                    log_info(logger, "Se envia la Query <%d> al Worker <%d>", query_next->id, worker_terminado->id);
                 } else {
-                    log_info(logger, "No hay queries en READY para asignar al Worker %d",
-                            worker_terminado->id);
+                    log_info(logger, "No hay queries en READY para asignar al Worker %d", worker_terminado->id);
                 }
                 sem_post(&sem_replanificar);
                 
@@ -345,6 +360,31 @@ void* atender_cliente(void* args_ptr) {
             }
             
                 break;
+        case WORKER_FS_ERROR:
+            lista = recibir_paquete(*cliente_fd);
+            if (!lista) {
+                log_error(logger, "WORKER_FS_ERROR: paquete NULL");
+                break;
+            }
+
+            uint8_t query_id2 = *(uint8_t*) list_get(lista, 0);
+            uint8_t error_code = *(uint8_t*) list_get(lista, 1);
+
+            log_error(logger, "WORKER_FS_ERROR -> Query=%d ErrorCode=%d", query_id2, error_code);
+
+            enviar_error_a_query_control(query_id2, error_code, logger);
+            worker* w = buscar_worker_por_query_id(query_id2, logger);
+            if (w) {
+                interrumpir(w);
+                w->libre = true;
+                w->query_id = 0;
+                log_info(logger, "Worker %d liberado por error de FS en Query %d", w->id, query_id2);
+            }
+
+            sem_post(&sem_replanificar);
+
+            list_destroy_and_destroy_elements(lista, free);
+            break;
         case -1:
             desconectar_modulo(handshake, *cliente_fd, logger);
             free(cliente_fd);

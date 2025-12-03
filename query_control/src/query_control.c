@@ -3,6 +3,16 @@
 #include "envios_querys.h"
 #include <utils/servidor.h>
 
+char* nombre_error(uint8_t code) {
+    switch (code) {
+        case FS_ERR_FILETAG_INEXISTENTE: return "File/Tag inexistente";
+        case FS_ERR_FILETAG_PREEXISTE: return "File/Tag preexistente";
+        case FS_ERR_ESPACIO_INSUFICIENTE: return "Espacio insuficiente";
+        case FS_ERR_ESCRITURA_NO_PERMITIDA: return "Escritura no permitida (COMMITED)";
+        case FS_ERR_FUERA_DE_LIMITE: return "Lectura/Escritura fuera de limite";
+        default: return "Error desconocido";
+    }
+}
 
 
 int main(int argc, char* argv[]){
@@ -69,8 +79,14 @@ int main(int argc, char* argv[]){
             break;
 
         }
-        if(cod_op == 100){
-            log_info(logger, "Query Finalizada - Error");
+        if (cod_op == 100) {
+            uint8_t error_code = 0;
+            int r = recv(conexion, &error_code, sizeof(uint8_t), MSG_WAITALL);
+            if (r != sizeof(uint8_t)) {
+                log_error(logger, "Query Finalizada - Error (no pude recibir error_code)");
+            } else {
+                log_error(logger, "Query Finalizada - Error: (%d) %s", error_code, nombre_error(error_code));
+            }
             break;
         }
         if(cod_op == -1){

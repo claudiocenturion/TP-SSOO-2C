@@ -1,5 +1,7 @@
 #include "comunicaciones.h"
 #include "envios_worker.h"
+#include "storage.h"
+#include "errores.h"
 #include "instrucciones.h"
 t_list* lista_workers;
 
@@ -85,11 +87,18 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger,"Se conecta el Worker %d - Cantidad total de Workers: %d",worker_nuevo->id, list_size(lista_workers));
             break;
         
-        case CREATE:
+        case CREATE:{
             inst =recibir_instruccion(*cliente_fd);
             if (inst == NULL) {
                 log_error(logger, "Error al recibir instrucción del Worker");
             }
+        
+            t_fs_error err = validar_filetag_no_existe(PUNTO_MONTAJE, inst->file, inst->tag);
+
+            if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
+
+            //printf("QUERYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY: %d\n", inst->query_id);
+
             log_info(logger, "Instrucción recibida:");
             log_info(logger, " - instruccion: %s", inst->instruccion);
             log_info(logger, " - file_tag: %s", inst->file_tag);
@@ -100,23 +109,45 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, " - tamanio: %u", inst->tamanio);
             log_info(logger, " - file_tag_destino: %s", inst->file_tag_destino);
             crear_file_tag(inst->file, inst->tag);
+
+            storage_enviar_ok(*cliente_fd, inst->query_id);
+            
             free(inst);
         break;
-        
-        case TRUNCATE:
+        }   
+        case TRUNCATE:{
             inst = recibir_instruccion(*cliente_fd);
+
             if (inst == NULL) {
                 log_error(logger, "Error al recibir instruccion del Worker");
             }
+
             log_info(logger, "Instrucción recibida:");
             log_info(logger, " - instruccion: %s", inst->instruccion);
             log_info(logger, " - file: %s", inst->file);
             log_info(logger, " - tag: %s", inst->tag);
             log_info(logger, " - tamanio: %d", inst->tamanio);
-            modificar_tamanio(inst->file, inst->tag, inst->tamanio);
-        break;
 
-        case WRITE:
+            t_fs_error err = validar_truncate_multiplo(inst->tamanio, BLOCK_SIZE);
+            if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
+
+            char meta_path[512];
+            err = validar_filetag_existe(PUNTO_MONTAJE, inst->file, inst->tag, meta_path, sizeof(meta_path));
+            if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
+
+            t_config* meta = config_create(meta_path);
+            if (!meta) { storage_enviar_error(*cliente_fd, inst->query_id, FS_ERR_FILETAG_INEXISTENTE); free(inst); break; }
+
+            err = validar_no_commited_para_escritura(meta);
+            config_destroy(meta);
+
+            if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
+            modificar_tamanio(inst->file, inst->tag, inst->tamanio);
+            storage_enviar_ok(*cliente_fd, inst->query_id);
+
+        break;
+        }
+        case WRITE:{
             inst = recibir_instruccion(*cliente_fd);
             if (inst == NULL) {
                 log_error(logger, "Error al recibir instruccion del Worker");
@@ -147,8 +178,8 @@ void* atender_cliente(void* args_ptr) {
             }
         
             break;
-
-        case READ:
+        }
+        case READ:{
             inst = recibir_instruccion(*cliente_fd);
             if (inst == NULL) {
                 log_error(logger, "Error al recibir instrucción del Worker");
@@ -158,30 +189,38 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, " - file_tag: %s", inst->file_tag);
             log_info(logger, " - file: %s", inst->file);
         break;
-        
-        case TAG:
-    inst = recibir_instruccion(*cliente_fd);
-    if (inst == NULL) {
-        log_error(logger, "Error al recibir instrucción del Worker (TAG)");
+        }    
+        case TAG:{
+            inst = recibir_instruccion(*cliente_fd);
+            if (inst == NULL) {
+                log_error(logger, "Error al recibir instrucción del Worker (TAG)");
+                break;
+            }
+
+            log_info(logger, "Instrucción recibida:");
+            log_info(logger, " - instruccion: %s", inst->instruccion);
+            log_info(logger, " - file_origen: %s", inst->file);
+            log_info(logger, " - tag_origen: %s", inst->tag);
+            log_info(logger, " - file_destino: %s", inst->file_tag_destino);
+            char* file_destino = strtok(inst->file_tag_destino, ":");
+            char* tag_destino = strtok(NULL, ":");
+
+            char meta_path[512];
+            t_fs_error err = validar_filetag_existe(PUNTO_MONTAJE, inst->file, inst->tag, meta_path, sizeof(meta_path));
+            if (!err) err = validar_filetag_no_existe(PUNTO_MONTAJE, file_destino, tag_destino);
+
+            if (err) {
+                storage_enviar_error(*cliente_fd, inst->query_id, err);
+            } else {
+                tag_file(inst->file, inst->tag, file_destino, tag_destino);
+                storage_enviar_ok(*cliente_fd, inst->query_id);
+            }
+
+
+            free(inst);
         break;
     }
-
-    log_info(logger, "Instrucción recibida:");
-    log_info(logger, " - instruccion: %s", inst->instruccion);
-    log_info(logger, " - file_origen: %s", inst->file);
-    log_info(logger, " - tag_origen: %s", inst->tag);
-    log_info(logger, " - file_destino: %s", inst->file_tag_destino);
-    char* file_destino = strtok(inst->file_tag_destino, ":");
-    char* tag_destino = strtok(NULL, ":");
-
-    tag_file(inst->file,        // file_origen
-             inst->tag,         // tag_origen
-             file_destino,// file_destino
-             tag_destino);// tag_destino
-
-    free(inst);
-    break;
-        case COMMIT:
+        case COMMIT:{
             inst = recibir_instruccion(*cliente_fd);
             if (inst == NULL) {
                 log_error(logger, "Error al recibir instrucción del Worker");
@@ -190,7 +229,17 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, " - instruccion: %s", inst->instruccion);
             log_info(logger, " - file_tag: %s", inst->file_tag);
             log_info(logger, " - file: %s", inst->file);
+
+            char meta_path[512];
+            t_fs_error err = validar_filetag_existe(PUNTO_MONTAJE, inst->file, inst->tag, meta_path, sizeof(meta_path));
+            if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
+
+
             commit_file_tag(inst->file, inst->tag);
+
+            storage_enviar_ok(*cliente_fd, inst->query_id);
+        }
+
         break;
         case FLUSH: {
             inst = recibir_instruccion(*cliente_fd);
@@ -223,7 +272,7 @@ void* atender_cliente(void* args_ptr) {
             free(cliente_fd);
             return NULL;
 
-        case PAGE_FAULT:
+        case PAGE_FAULT:{
             lista = recibir_paquete(*cliente_fd);
             int* file_len = list_get(lista, 0);
             char* file = malloc(*file_len);
@@ -236,7 +285,7 @@ void* atender_cliente(void* args_ptr) {
             //enviar_pagina_al_storage_desde_marco(*cliente_fd, file, tag, nro_marco);
             enviar_bloque_a_worker(*cliente_fd,file,tag, nro_pag, logger);
             break;
-
+        }
         case ESCRIBIR_BLOQUE: {
 
             lista = recibir_paquete(*cliente_fd);
@@ -275,7 +324,7 @@ void* atender_cliente(void* args_ptr) {
             break;
             }
 
-        case DELETE:
+        case DELETE:{
                 inst = recibir_instruccion(*cliente_fd);
                 if (inst == NULL) {
                     log_error(logger, "Error al recibir instrucción del Worker (DELETE)");
@@ -286,12 +335,16 @@ void* atender_cliente(void* args_ptr) {
                 log_info(logger, " - instruccion: %s", inst->instruccion);
                 log_info(logger, " - file: %s", inst->file);
                 log_info(logger, " - tag: %s", inst->tag);
+                char meta_path[512];
+                t_fs_error err = validar_filetag_existe(PUNTO_MONTAJE, inst->file, inst->tag, meta_path, sizeof(meta_path));
+                if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
 
                 delete_file_tag(inst->file, inst->tag);
+                storage_enviar_ok(*cliente_fd, inst->query_id); 
 
                 free(inst);
             break;
-
+        }
         default:
             log_warning(logger, "Operación desconocida: %d", cod_op);
             break;

@@ -46,6 +46,7 @@ typedef struct{
     char* contenido;
     uint32_t tamanio;
     char* file_tag_destino;
+    uint32_t query_id;
 }probando;
 
 void ejecutar_create(probando* token, int conexion_storage);
