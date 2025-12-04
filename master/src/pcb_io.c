@@ -12,7 +12,7 @@ t_buffer* crear_buffer_pcb(const PCB* pcb) {
                      + sizeof(int32_t)
                      + sizeof(uint8_t)
                      + sizeof(int32_t)
-                     + sizeof(uint8_t);
+                     + sizeof(uint16_t);
 
     t_buffer* buffer = malloc(sizeof(t_buffer));
     buffer->size = payload_size;
@@ -41,7 +41,7 @@ t_buffer* crear_buffer_pcb(const PCB* pcb) {
     memcpy(buffer->stream + desplazamiento, &pcb->prioridad, sizeof(int32_t));
     desplazamiento += sizeof(int32_t);
 
-    memcpy(buffer->stream + desplazamiento, &pcb->pc, sizeof(uint8_t));
+    memcpy(buffer->stream + desplazamiento, &pcb->pc, sizeof(uint16_t));
 
     return buffer;
 }
@@ -76,7 +76,7 @@ PCB* deserializar_pcb_de_buffer(t_buffer* buffer) {
     memcpy(&pcb->prioridad, buffer->stream + desplazamiento, sizeof(int32_t));
     desplazamiento += sizeof(int32_t);
 
-    memcpy(&pcb->pc, buffer->stream + desplazamiento, sizeof(uint8_t));
+    memcpy(&pcb->pc, buffer->stream + desplazamiento, sizeof(uint16_t));
 
     return pcb;
 }

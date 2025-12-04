@@ -401,6 +401,7 @@ void *atender_cliente(void *args_ptr)
                     break;
                 }
             }
+            list_destroy(lista);
 
             break;
         case WORKER_FS_ERROR:

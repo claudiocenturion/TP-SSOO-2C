@@ -19,6 +19,22 @@ extern char* ALGORITMO_REEMPLAZO;
 
 
 int puntero_clock = 0;
+
+
+//haceme una funcion que me devuelva la pagina de la tabla de paginas por el nro de pagina
+t_pagina* buscar_pagina_por_nro_pagina(t_list* tabla_de_paginas, int nro_pagina){
+    for(int i = 0; i < list_size(tabla_de_paginas); i++){
+        t_pagina* pagina = list_get(tabla_de_paginas, i);
+        if(pagina->nro_pagina == nro_pagina){
+            return pagina;
+        }
+    }
+}
+
+bool compare_paginas(const void* a, const void* b){ // tiene q ser un BOOL, para list_add_sorted
+    return ((t_pagina*)a)->nro_pagina > ((t_pagina*)b)->nro_pagina;
+}
+
 void avanzar_puntero_clock(){
     puntero_clock= (puntero_clock + 1) % CANT_MARCOS;
 }
@@ -125,8 +141,24 @@ int reemplazo_clock(t_log* logger, int conexion_storage){
 
     t_tabla* tabla_a_limpiar = buscar_tabla_de_paginas_por_file_tag(file_a_limpiar, tag_a_limpiar);
     log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_a_limpiar->file, tabla_a_limpiar->tag);
-
-    t_pagina* pagina_a_limpiar = list_get(tabla_a_limpiar->tabla_de_paginas, nro_pagina_a_limpiar);
+    if(list_size(tabla_a_limpiar->tabla_de_paginas) == 0){
+        log_error(logger, "ERROR: La tabla de páginas está vacía para file: %s, tag: %s", file_a_limpiar, tag_a_limpiar);
+        return -1;
+    }
+    t_pagina* pagina_a_limpiar = buscar_pagina_por_nro_pagina(tabla_a_limpiar->tabla_de_paginas, nro_pagina_a_limpiar);
+    log_info(logger, "DEBUG LIST GET PAGINA A LIMPIAR: %d", pagina_a_limpiar->nro_pagina);
+    if(pagina_a_limpiar == NULL){
+        log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina_a_limpiar);
+        pagina_a_limpiar = malloc(sizeof(t_pagina));
+        pagina_a_limpiar->nro_pagina = nro_pagina_a_limpiar;
+        pagina_a_limpiar->nro_marco = -1;
+        pagina_a_limpiar->presencia = false;
+        pagina_a_limpiar->modificado = false;
+        pagina_a_limpiar->uso = false;
+        list_add_sorted(tabla_a_limpiar->tabla_de_paginas, pagina_a_limpiar, compare_paginas);
+        printf(COLOR_VERDE "Pagina %d insertada en tabla de paginas" COLOR_RESET, nro_pagina_a_limpiar);
+        //return NULL;
+    }
     pagina_a_limpiar->presencia = false;
     pagina_a_limpiar->nro_marco = -1;
     pagina_a_limpiar->modificado = false;
@@ -159,7 +191,18 @@ int reemplazo_lru(int conexion_storage, t_log* logger) {
     int nro_pagina_a_limpiar = victima->nro_pagina;
 
     t_tabla* tabla = buscar_tabla_de_paginas_por_file_tag(file_a_limpiar, tag_a_limpiar);
-    t_pagina* pag = list_get(tabla->tabla_de_paginas, nro_pagina_a_limpiar);
+    t_pagina* pag = buscar_pagina_por_nro_pagina(tabla->tabla_de_paginas, nro_pagina_a_limpiar);
+    if(pag == NULL){
+        log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina_a_limpiar);
+        pag = malloc(sizeof(t_pagina));
+        pag->nro_pagina = nro_pagina_a_limpiar;
+        pag->nro_marco = -1;
+        pag->presencia = false;
+        pag->modificado = false;
+        pag->uso = false;
+        list_add_sorted(tabla->tabla_de_paginas, pag, compare_paginas);
+        printf(COLOR_VERDE "Pagina %d insertada en tabla de paginas" COLOR_RESET, nro_pagina_a_limpiar);
+    }
     pag->presencia = false;
     pag->nro_marco = -1;
     pag->modificado = false;
@@ -304,7 +347,7 @@ void enviar_pagina_desde_marco(int conexion_storage,char* file, char* tag, int n
     memcpy(pagina, memoria->memoria_interna + (nro_marco * TAM_BLOCK), TAM_BLOCK);
     
     printf(COLOR_CIAN "=== Enviando pagina %d (marco %d) de %s:%s ===\n" COLOR_RESET, nro_pagina, nro_marco, file, tag);
-    uint8_t operacion = 91;
+    uint8_t operacion = 66;
     enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, pagina, TAM_BLOCK, operacion);
     t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
     //error si o no?
@@ -400,6 +443,7 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
 }
 
 
+
 char* leer_de_memoria(
     t_log* logger,
     int conexion_storage,
@@ -424,7 +468,15 @@ char* leer_de_memoria(
         t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
         if(pagina == NULL){
             log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina);
-            return NULL;
+            pagina = malloc(sizeof(t_pagina));
+            pagina->nro_pagina = nro_pagina;
+            pagina->nro_marco = -1;
+            pagina->presencia = false;
+            pagina->modificado = false;
+            pagina->uso = false;
+            list_add_sorted(tabla_de_paginas, pagina, compare_paginas);
+            printf(COLOR_VERDE "Pagina %d insertada en tabla de paginas" COLOR_RESET, nro_pagina);
+            //return NULL;
         }
         if (pagina->presencia == false) {
             log_info(logger, COLOR_ROJO "Page fault en pagina %d — solicitando bloque al Storage (READ)" COLOR_RESET, nro_pagina);

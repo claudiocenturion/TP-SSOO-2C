@@ -42,7 +42,7 @@ char *ALGORITMO_REEMPLAZO;
 char *PATH_SCRIPTS;
 int CANT_MARCOS;
 uint32_t TAM_BLOCK;
-uint8_t PC = 0;
+uint16_t PC = 0;
 
 bool detener_ejecucion = false;
 pthread_mutex_t mutex_control = PTHREAD_MUTEX_INITIALIZER;
@@ -323,6 +323,16 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
         //
         enviar_instruccion(conexion_storage, token, 10);
         t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        if(tabla_aux == NULL){
+            t_tabla *tabla_de_paginas = malloc(sizeof(t_tabla));
+            tabla_de_paginas->file = strdup(token->file);
+            tabla_de_paginas->tag = strdup(token->tag);
+            tabla_de_paginas->query_id = pcb->id;
+            tabla_de_paginas->tabla_de_paginas = list_create();
+            list_add(lista_de_tabla_de_paginas, tabla_de_paginas);
+            printf("Tabla de paginas creada para query %d y file:%s tag:%s\n PORQUE NO EXISTIA", pcb->id, token->file, token->tag);
+            tabla_aux = tabla_de_paginas;
+        }
         char *contenido = leer_de_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->tamanio, token->file, token->tag);
         if(contenido == NULL){
             token->query_id = pcb->id;

@@ -20,7 +20,7 @@ typedef struct {
     int tiempo_esperando;
     uint8_t id;
     int prioridad;
-    uint8_t pc;
+    uint16_t pc;
     t_list* tabla_de_paginas;
 }PCB;
 
