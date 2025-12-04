@@ -71,6 +71,7 @@ int main(int argc, char* argv[]){
             free(contenido);
             free(file);
             free(tag);
+            list_destroy_and_destroy_elements(lista, free);
             //log_info(logger, "Contenido leido: %s", contenido);
             //free(contenido);
         }

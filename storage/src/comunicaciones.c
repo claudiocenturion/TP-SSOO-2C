@@ -85,6 +85,7 @@ void* atender_cliente(void* args_ptr) {
             list_add(lista_workers, worker_nuevo);
             puts("DEBUG\n");
             log_info(logger,"Se conecta el Worker %d - Cantidad total de Workers: %d",worker_nuevo->id, list_size(lista_workers));
+            list_destroy_and_destroy_elements(lista, free);
             break;
         
         case CREATE:{
@@ -111,7 +112,13 @@ void* atender_cliente(void* args_ptr) {
             crear_file_tag(inst->file, inst->tag);
 
             storage_enviar_ok(*cliente_fd, inst->query_id);
-            
+            free(inst->instruccion);
+            free(inst->file_tag);
+            free(inst->file);
+            free(inst->tag);
+            free(inst->direccion);
+            free(inst->contenido);
+            free(inst->file_tag_destino);
             free(inst);
         break;
         }   
@@ -144,7 +151,14 @@ void* atender_cliente(void* args_ptr) {
             if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
             modificar_tamanio(inst->file, inst->tag, inst->tamanio);
             storage_enviar_ok(*cliente_fd, inst->query_id);
-
+            free(inst->instruccion);
+            free(inst->file);
+            free(inst->tag);
+            free(inst->file_tag);
+            free(inst->direccion);
+            free(inst->contenido);
+            free(inst->file_tag_destino);
+            free(inst);
         break;
         }
         case WRITE:{
@@ -176,7 +190,7 @@ void* atender_cliente(void* args_ptr) {
                 //enviar bloque al worker
                 //enviar_bloque_a_worker(*cliente_fd, inst->file, inst->tag, nro_pagina, logger);
             }
-        
+            free(inst);
             break;
         }
         case READ:{
@@ -188,6 +202,14 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, " - instruccion: %s", inst->instruccion);
             log_info(logger, " - file_tag: %s", inst->file_tag);
             log_info(logger, " - file: %s", inst->file);
+            free(inst->instruccion);
+            free(inst->file_tag);
+            free(inst->file);
+            free(inst->tag);
+            free(inst->direccion);
+            free(inst->contenido);
+            free(inst->file_tag_destino);
+            free(inst);
         break;
         }    
         case TAG:{
@@ -215,8 +237,13 @@ void* atender_cliente(void* args_ptr) {
                 tag_file(inst->file, inst->tag, file_destino, tag_destino);
                 storage_enviar_ok(*cliente_fd, inst->query_id);
             }
-
-
+            free(inst->instruccion);
+            free(inst->file_tag);
+            free(inst->file);
+            free(inst->tag);
+            free(inst->direccion);
+            free(inst->contenido);
+            free(inst->file_tag_destino);
             free(inst);
         break;
     }
@@ -238,6 +265,14 @@ void* atender_cliente(void* args_ptr) {
             commit_file_tag(inst->file, inst->tag);
 
             storage_enviar_ok(*cliente_fd, inst->query_id);
+            free(inst->instruccion);
+            free(inst->file_tag);
+            free(inst->file);
+            free(inst->tag);
+            free(inst->direccion);
+            free(inst->contenido);
+            free(inst->file_tag_destino);
+            free(inst);
         }
 
         break;
@@ -264,6 +299,13 @@ void* atender_cliente(void* args_ptr) {
            // flush_bloque_logico(inst->file, inst->tag, nro_pagina, buffer, logger, 66);
 
             free(buffer);
+            free(inst->instruccion);
+            free(inst->file_tag);
+            free(inst->file);
+            free(inst->tag);
+            free(inst->direccion);
+            free(inst->contenido);
+            free(inst->file_tag_destino);
             free(inst);
             break;
     }
@@ -284,6 +326,9 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, "el archivo es %s y el tag es %s y el nro de pagina es %d", file, tag, nro_pag);
             //enviar_pagina_al_storage_desde_marco(*cliente_fd, file, tag, nro_marco);
             enviar_bloque_a_worker(*cliente_fd,file,tag, nro_pag, logger);
+            free(tag);
+            free(file);
+            list_destroy_and_destroy_elements(lista, free);
             break;
         }
         case ESCRIBIR_BLOQUE: {
@@ -353,6 +398,13 @@ void* atender_cliente(void* args_ptr) {
                 delete_file_tag(inst->file, inst->tag);
                 storage_enviar_ok(*cliente_fd, inst->query_id); 
 
+                free(inst->instruccion);
+                free(inst->file_tag);
+                free(inst->file);
+                free(inst->tag);
+                free(inst->direccion);
+                free(inst->contenido);
+                free(inst->file_tag_destino);
                 free(inst);
             break;
         }

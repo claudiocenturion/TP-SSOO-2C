@@ -22,7 +22,7 @@ extern t_log* logger;
 extern char* PUNTO_MONTAJE;
 extern uint32_t BLOCK_SIZE;
 //t_bitarray* bitmap; 
-#define PHYSICAL_PATH "/home/utnso/storage/physical_blocks"
+#define PHYSICAL_PATH "/home/claudio/storage/physical_blocks"
 
 // Crear un nuevo File:Tag
 void crear_file_tag(char* file, char* tag) {

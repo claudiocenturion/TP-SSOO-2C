@@ -380,16 +380,52 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
             return;
     }
     else if (strcmp(token->instruccion, "COMMIT") == 0)
-    {
+    {   t_tabla *tabla_auxx = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        log_info(logger, "Tabla de paginas encontrada: %s %s", tabla_auxx->file, tabla_auxx->tag);
+        // mostra la direccion de la tabla de paginas
+        log_info(logger, "Direccion de la tabla de paginas: %p", tabla_auxx);
+        token->query_id = pcb->id;
+        if (tabla_auxx == NULL)
+        {
+            log_error(logger, "Tabla de paginas no encontrada");
+            return;
+        }
+        for (int i = 0; i < list_size(tabla_auxx->tabla_de_paginas); i++)
+        {
+            t_pagina *pagina = list_get(tabla_auxx->tabla_de_paginas, i);
+            if (pagina == NULL)
+            {
+                log_error(logger, "Pagina no encontrada");
+                return;
+            }
+            log_info(logger, "Pagina %d", pagina->nro_pagina);
+            // loguea el bit modificado de la pagina
+            log_info(logger, "Bit modificado de la pagina %d: %d", pagina->nro_pagina, pagina->modificado);
+            if (pagina->modificado == true)
+            {
+                // memcpy(memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK);
+                // loguea el contenido pero antes guardalo en una variable
+                log_info(logger, "DEBUG");
+                uint8_t operacion = 91;
+                enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK, operacion);
+                t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
+                log_info(logger,"SE ROMPE ACA2");
+                
+                if (worker_chequear_rta_y_abort_flush(conexion_master, r, logger, token->query_id)) return;
+                log_info(logger, COLOR_MAGENTA "Haciendo flush de la pagina %d" COLOR_RESET, pagina->nro_pagina);
+                pagina->modificado = false;
+            }
+        }
+        //uint32_t op_create = 13;
         uint32_t op_create = 12;
         //
-        token->query_id = pcb->id;
+        
         //
         enviar_instruccion(conexion_storage, token, 12);
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
         if (worker_chequear_rta_y_abort(conexion_master, r, logger))
             return;
-    }
+    } 
     else if (strcmp(token->instruccion, "FLUSH") == 0)
     {
         t_tabla *tabla_auxx = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
@@ -417,7 +453,7 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
                 // memcpy(memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK);
                 // loguea el contenido pero antes guardalo en una variable
                 log_info(logger, "DEBUG");
-                uint8_t operacion = 66;
+                uint8_t operacion = 91;
                 enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK, operacion);
                 t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
                 log_info(logger,"SE ROMPE ACA2");

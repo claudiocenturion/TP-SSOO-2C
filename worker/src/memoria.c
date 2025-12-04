@@ -184,7 +184,7 @@ int reemplazo_lru(int conexion_storage, t_log* logger) {
 int algoritmo_de_reemplazo(int conexion_storage, t_log* logger){
     if(strcmp(ALGORITMO_REEMPLAZO, "LRU") == 0){
         return reemplazo_lru(conexion_storage, logger);
-    }else if(strcmp(ALGORITMO_REEMPLAZO, "CLOCK") == 0){
+    }else if(strcmp(ALGORITMO_REEMPLAZO, "CLOCK-M") == 0){
         return reemplazo_clock(logger, conexion_storage);
     }else{
         log_error(logger, "Algoritmo de reemplazo no válido");
