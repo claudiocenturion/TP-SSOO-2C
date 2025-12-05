@@ -14,8 +14,7 @@
 void crear_file_tag(char* file, char* tag);
 char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logico, t_log* logger);
 void modificar_tamanio(char* file, char* tag, uint32_t tamanio);
-void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag, uint16_t nro_logico, t_log* logger);
-char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico);
+int enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag, uint16_t nro_logico, t_log* logger);
 char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico);
 void inicializar_bloque_fisico(int nro_bloque);
 char* leer_bloque_fisico(int nro_bloque);

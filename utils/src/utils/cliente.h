@@ -54,7 +54,8 @@ typedef enum {
     FS_ERR_FILETAG_PREEXISTE        = 37,
     FS_ERR_ESPACIO_INSUFICIENTE     = 38,
     FS_ERR_ESCRITURA_NO_PERMITIDA   = 39,
-    FS_ERR_FUERA_DE_LIMITE          = 40
+    FS_ERR_FUERA_DE_LIMITE          = 40,
+    FS_ERR_LECTURA_NO_PERMITIDA     = 41
 } t_fs_error;
 
 /*

@@ -5,6 +5,7 @@
 #include "instrucciones.h"
 t_list* lista_workers;
 
+extern int RETARDO_OPERACION;
 extern uint32_t BLOCK_SIZE;
 extern uint32_t FS_SIZE;
 void inicializar_listas(void){
@@ -93,7 +94,6 @@ void* atender_cliente(void* args_ptr) {
             if (inst == NULL) {
                 log_error(logger, "Error al recibir instrucción del Worker");
             }
-        
             t_fs_error err = validar_filetag_no_existe(PUNTO_MONTAJE, inst->file, inst->tag);
 
             if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
@@ -109,6 +109,9 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, " - contenido: %s", inst->contenido);
             log_info(logger, " - tamanio: %u", inst->tamanio);
             log_info(logger, " - file_tag_destino: %s", inst->file_tag_destino);
+
+            usleep(RETARDO_OPERACION * 1000);
+
             crear_file_tag(inst->file, inst->tag);
 
             storage_enviar_ok(*cliente_fd, inst->query_id);
@@ -149,6 +152,7 @@ void* atender_cliente(void* args_ptr) {
             config_destroy(meta);
 
             if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
+            usleep(RETARDO_OPERACION * 1000);
             modificar_tamanio(inst->file, inst->tag, inst->tamanio);
             storage_enviar_ok(*cliente_fd, inst->query_id);
             free(inst->instruccion);
@@ -234,6 +238,7 @@ void* atender_cliente(void* args_ptr) {
             if (err) {
                 storage_enviar_error(*cliente_fd, inst->query_id, err);
             } else {
+                usleep(RETARDO_OPERACION * 1000);
                 tag_file(inst->file, inst->tag, file_destino, tag_destino);
                 storage_enviar_ok(*cliente_fd, inst->query_id);
             }
@@ -261,7 +266,7 @@ void* atender_cliente(void* args_ptr) {
             t_fs_error err = validar_filetag_existe(PUNTO_MONTAJE, inst->file, inst->tag, meta_path, sizeof(meta_path));
             if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
 
-
+            usleep(RETARDO_OPERACION * 1000);
             commit_file_tag(inst->file, inst->tag);
 
             storage_enviar_ok(*cliente_fd, inst->query_id);
@@ -325,7 +330,16 @@ void* atender_cliente(void* args_ptr) {
             int nro_pag = *(int*)list_get(lista, 4);
             log_info(logger, "el archivo es %s y el tag es %s y el nro de pagina es %d", file, tag, nro_pag);
             //enviar_pagina_al_storage_desde_marco(*cliente_fd, file, tag, nro_marco);
-            enviar_bloque_a_worker(*cliente_fd,file,tag, nro_pag, logger);
+            usleep(RETARDO_OPERACION * 1000);
+            int resultado_read = enviar_bloque_a_worker(*cliente_fd,file,tag, nro_pag, logger);
+            log_info(logger, "Resultado de la lectura: %d", resultado_read);
+            if(resultado_read == -1){
+                uint32_t place_holder = 655;
+                storage_enviar_error(*cliente_fd, place_holder, FS_ERR_LECTURA_NO_PERMITIDA);
+            } else if(resultado_read == 0){
+                uint32_t place_holder = 655;
+                storage_enviar_ok(*cliente_fd, place_holder);
+            }
             free(tag);
             free(file);
             list_destroy_and_destroy_elements(lista, free);
@@ -354,16 +368,19 @@ void* atender_cliente(void* args_ptr) {
             
             void* contenido_recv = malloc(tam_bloque);
             uint8_t operacion = *(uint8_t*)list_get(lista, 7);
+            log_info(logger, "OPERACION: %d", operacion);
 
             memcpy(contenido_recv, list_get(lista, 6), tam_bloque);
             
             log_info(logger,"[ESCRIBIR_BLOQUE] file=%s tag=%s bloque=%d tam=%d",file_name_recv, tag_recv, bloque_nro, tam_bloque);
             printf("\n");
+            usleep(RETARDO_OPERACION * 1000);
             int resultado = flush_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger, operacion);
-
+            log_info(logger, "Resultado de la escritura: %d", resultado);
             if(resultado == -1){
                 uint32_t place_holder = 655;
                 storage_enviar_error(*cliente_fd, place_holder, FS_ERR_ESCRITURA_NO_PERMITIDA);
+                log_info(logger,"Se mando error de ESCRITURA ARCHIVO COMMITED AL WORKER");
             } else if(resultado == -3){
                 uint32_t place_holder = 655;
                 storage_enviar_error(*cliente_fd, place_holder, FS_ERR_ESPACIO_INSUFICIENTE);
@@ -395,6 +412,7 @@ void* atender_cliente(void* args_ptr) {
                 t_fs_error err = validar_filetag_existe(PUNTO_MONTAJE, inst->file, inst->tag, meta_path, sizeof(meta_path));
                 if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
 
+                usleep(RETARDO_OPERACION * 1000);
                 delete_file_tag(inst->file, inst->tag);
                 storage_enviar_ok(*cliente_fd, inst->query_id); 
 

@@ -28,7 +28,8 @@ typedef enum{
     QUERY_PATH2,
     QUERY_TERMINADA=8,// Mensaje al master para q libere el worker
     DESALOJO,
-    QUERY_DESALOJADA 
+    QUERY_DESALOJADA,
+    DESALOJO_ERROR
 } master_cod_op;
 
 typedef struct {

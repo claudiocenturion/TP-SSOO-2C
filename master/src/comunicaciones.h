@@ -9,6 +9,11 @@ typedef struct {
     t_log* unLogger;
 } argumentos_hilo;
 
+typedef struct {
+    PCB* query;
+    t_log* logger;
+} argumentos_hilo_aging;
+
 typedef enum{
     DESALOJAR =7,
     QUERY_FINISH =10,

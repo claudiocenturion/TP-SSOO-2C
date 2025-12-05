@@ -20,10 +20,16 @@ void storage_enviar_ok(int sock_worker, uint32_t query_id) {
 }
 
 void storage_enviar_error(int sock_worker, uint32_t query_id, t_fs_error err) {
+    printf("Enviando error a worker\n");
     t_paquete* p = crear_paquete(FS_RTA_ERROR);
     agregar_a_paquete(p, &query_id, sizeof(uint32_t));
     uint8_t e = (uint8_t)err;
     agregar_a_paquete(p, &e, sizeof(uint8_t));
+    //logueame todos los parametros que envio
+    //cambialo por printfs
+    printf("Query ID: %d\n", query_id);
+    printf("Error: %d\n", err);
+    
     enviar_paquete(p, sock_worker);
     eliminar_paquete(p);
 }

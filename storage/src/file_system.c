@@ -160,7 +160,7 @@ void crear_filesystem(const char* punto_montaje, t_log* logger, uint32_t fs_size
         log_error(logger, "Error al crear metadata.config en %s: %s", path, strerror(errno));
         return;
     }
-    fprintf(meta, "TAMAÑO=%d\n", block_size);
+    fprintf(meta, "TAMANIO=%d\n", block_size);
     fprintf(meta, "BLOCKS=[0]\n");
     fprintf(meta, "ESTADO=WORK_IN_PROGRESS\n");
     fclose(meta);

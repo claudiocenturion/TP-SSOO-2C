@@ -17,7 +17,7 @@
 #define COLOR_AZUL    "\033[1;34m"
 #define COLOR_MAGENTA "\033[1;35m"
 #define COLOR_CIAN    "\033[1;36m"
-
+extern int RETARDO_ACCESO_BLOQUE;
 extern t_log* logger;
 extern char* PUNTO_MONTAJE;
 extern uint32_t BLOCK_SIZE;
@@ -71,7 +71,6 @@ char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logic
         log_error(logger, "No se pudo abrir %s", metadata_path);
         return NULL;
     }
-
     char** bloques = config_get_array_value(meta, "BLOCKS");
     if (!bloques[nro_bloque_logico]) {
         log_error(logger, "Bloque logico %d no encontrado en %s", nro_bloque_logico, metadata_path);
@@ -85,7 +84,7 @@ char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logic
 
     char bloque_path[512];
     sprintf(bloque_path, "%s/block%04d.dat", PHYSICAL_PATH, bloque_fisico);
-
+    usleep(RETARDO_ACCESO_BLOQUE * 1000);
     FILE* f = fopen(bloque_path, "rb");
     if (!f) {
         log_error(logger, "No se pudo abrir bloque fisico %s", bloque_path);
@@ -216,7 +215,7 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio_nuevo) {
 }
 
 
-void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag, uint16_t nro_logico, t_log* logger) 
+int enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag, uint16_t nro_logico, t_log* logger) 
 {
     log_info(logger, "Storage: solicitando el bloque logico %d", nro_logico);
 
@@ -224,8 +223,12 @@ void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag
     char* contenido = obtener_o_crear_bloque_logico((char*)file, (char*)tag, nro_logico);
 
     if (contenido == NULL) {
+        //quiro hacer un send de todos 0s para que el worker sepa que no hay contenido
+        char* contenido_0s = malloc(BLOCK_SIZE);
+        memset(contenido_0s, 0, BLOCK_SIZE);
+        int enviados = send(socket_worker, contenido_0s, BLOCK_SIZE, 0);
         log_error(logger, "No se pudo obtener el bloque logico %d para %s/%s", nro_logico, file, tag);
-        return;
+        return -1;
     }
 
     
@@ -240,6 +243,7 @@ void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag
 
     
     free(contenido);
+    return 0;
 }
 
 /*
@@ -429,7 +433,7 @@ char* leer_bloque_fisico(int nro_bloque) {
 
     char path[512];
     sprintf(path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque);
-
+    usleep(RETARDO_ACCESO_BLOQUE * 1000);
     FILE* f = fopen(path, "r");
     if (!f) return NULL;
 
@@ -512,6 +516,7 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
     memcpy(buffer, contenido, BLOCK_SIZE);
 
     // Abrir archivo en modo binario (IMPORTANTE)
+    usleep(RETARDO_ACCESO_BLOQUE * 1000);
     FILE* bloque = fopen(logical_path, "wb");
     if (!bloque) {
         log_error(logger, "No se pudo abrir el bloque logico %s", logical_path);
@@ -538,10 +543,10 @@ int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, 
         return -1;
     }
 
-    if(operacion != 91){
+    if(operacion == 91){
     char* estado = config_get_string_value(meta, "ESTADO");
-        if (estado && strcmp(estado, "COMMITED") != 0) {
-            log_info(logger, "FLUSH: File:Tag %s:%s en estado WORK_IN_PROGRESS, no se persisten cambios", file, tag);
+        if (strcmp(estado, "COMMITED") == 0) {
+            log_info(logger, "FLUSH: File:Tag %s:%s en estado COMMITED, no se persisten cambios", file, tag);
             config_destroy(meta);
             return -1;
         }
@@ -593,6 +598,7 @@ int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, 
         if (!f) {
             perror("FLUSH: fopen directo");
         } else {
+            usleep(RETARDO_ACCESO_BLOQUE * 1000);
             fwrite(buffer, 1, BLOCK_SIZE, f);
             fclose(f);
             log_info(logger, "FLUSH: %s:%s bloque logico %d escrito directamente en fisico %d", file, tag, nro_logico, bloque_fisico);

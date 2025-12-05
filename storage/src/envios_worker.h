@@ -32,6 +32,6 @@ probando* deserializar_instruccion_de_buffer(t_buffer* buffer);
 probando* recibir_instruccion(int fd_origen);
 void recibir_mensaje_worker(int fd_origen, t_log* logger);
 
-void enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag, uint16_t nro_pagina, t_log* logger);
+
 
 #endif

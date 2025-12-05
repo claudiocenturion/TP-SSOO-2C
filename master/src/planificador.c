@@ -27,6 +27,7 @@ extern pthread_mutex_t mutex_query;
 extern pthread_mutex_t mutex_worker;
 extern t_list* lista_workers;
 extern char* ALGORITMO_PLANIFICACION;
+extern t_list* lista_querys;
 static bool estalibre(void* elem){
     worker* seleccionable = (worker*) elem;
     return seleccionable->libre;
@@ -52,25 +53,16 @@ worker * seleccionar_worker_libre(t_list* lista_workers){
 
 static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t prioridad_query){
     if(list_is_empty(lista_workers)){
-        printf("DEBUG 0\n");
         return NULL;
     }
-    printf("DEBUG\n");
     t_list * lista_aux = list_duplicate(lista_workers);
-    printf("DEBUG 3\n");
     list_sort(lista_aux, ordenado_por_prioridad_ascendente);
-    printf("DEBUG 4\n");
-
     worker* resultado = NULL;
-    printf("DEBUG 5\n");
-    
     worker* menos_prioritario = list_get(lista_aux, list_size(lista_aux) - 1);
-    printf("DEBUG 6\n");
     // Si la query tiene mayor prioridad (número menor) que el menos prioritario, lo desaloja
     if (prioridad_query < menos_prioritario->prioridad) {
         resultado = menos_prioritario;
     }
-
     list_destroy(lista_aux);
     return resultado;
 }
@@ -82,10 +74,8 @@ worker* seleccionar_worker(t_list* lista_workers, uint8_t prioridad_query, char*
     else if(strcmp(algoritmo_planificacion, "PRIORIDADES") == 0){// CASO PRIORIDADES ENTONCES AGARRA WORKERS LIBRES Y SI NO HAY DESALOJA AL DE MENOR PRIORIDAD
         worker* libre = seleccionar_worker_libre(lista_workers);
         if(libre != NULL) return libre;
-        printf("DEBUG 2\n");
         return worker_con_menor_prioridad(lista_workers, prioridad_query);
-    }
-    else{
+    }else{
         return NULL;
     }
 }
@@ -102,12 +92,16 @@ void interrumpir(worker* worker_prueba){
     uint32_t desalojo = 9;
     send(worker_prueba->cpu_fd,&(desalojo), sizeof(int32_t), 0);
 }
+void interrumpir_error(worker* worker_prueba){
+    uint32_t desalojo_error = 11;
+    send(worker_prueba->cpu_fd,&(desalojo_error), sizeof(int32_t), 0);
+}
 
 void* aplicar_aging(void* arg){
     PCB* query = (PCB*) arg;
-    
+    printf("CREANDO HILO AGING\n");
     while(1){
-        sleep(atoi(TIEMPO_AGING));
+        usleep(atoi(TIEMPO_AGING)*1000);
         //sem_wait(&sem_aging);
         if(query->estado == READY && query->prioridad > 0){
             
@@ -144,6 +138,16 @@ void* pop(t_list* pila) {
     return elemento;
 }
 
+PCB* buscar_query_por_query_id(uint8_t query_id){
+    for (int i = 0; i < list_size(lista_querys); i++){
+        PCB* query_aux = (PCB*)list_get(lista_querys, i);
+        if (query_aux->id == query_id){
+            return query_aux;
+        }
+    }
+    return NULL;
+}
+
 // Función que corre en un hilo dedicado a replanificar queries desalojadas
 void* hilo_replanificador(void* args_ptr) {
     t_log* logger = (t_log*) args_ptr;
@@ -175,16 +179,13 @@ void* hilo_replanificador(void* args_ptr) {
                 w->query_id = query_a_replanificar->id;
                 pthread_mutex_unlock(&mutex_query);
 
-                log_info(logger, "Asignando Query %d al Worker %d", query_a_replanificar->id, w->id);
+                log_info(logger, "Se envía la Query <%d> (<%d>) al Worker <%d>", query_a_replanificar->id, query_a_replanificar->prioridad, w->id);
                 enviar_pcb(w->cpu_fd, query_a_replanificar, 1);
-                log_info(logger, "Se rompe aca");
             } else if (w != NULL && w->libre == false) {
                 log_info(logger, COLOR_ROJO "Se desaloja la Query %d con prioridad %d del Worker %p" COLOR_RESET, query_a_replanificar->id, query_a_replanificar->prioridad, w);
-                //query = desalojar_worker(worker_prueba);
-                interrumpir(w);//MANDO EL 9
-
-                
-                log_info(logger, "Worker %d desalojado correctamente", w->id);
+                PCB* query_a_desalojar = buscar_query_por_query_id(w->query_id);
+                interrumpir(w);
+                log_info(logger, "Se desaloja la Query <%d> (<%d>) del Worker <%d> - Motivo: <PRIORIDAD>", query_a_desalojar->id, query_a_desalojar->prioridad, w->id);
                 pthread_mutex_lock(&mutex_query);
                 //queue_pop(cola_ready);
                 //pop(cola_ready_aging);
@@ -211,7 +212,6 @@ void* hilo_replanificador(void* args_ptr) {
             }
             
         }
-        log_info(logger, "Se rompe aca 2");
         pthread_mutex_unlock(&mutex_query);
        //sem_post(&sem_aging); 
     }

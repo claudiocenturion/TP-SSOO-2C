@@ -9,30 +9,41 @@ t_fs_resp worker_recibir_rta_storage(int sock_storage, t_log *logger)
     int cod = recibir_operacion(sock_storage);
     t_list *vals = recibir_paquete(sock_storage);
 
-    if (cod == FS_RTA_OK)
+    if (!vals) {
+        r.ok = false;
+        r.err = 255;
+        return r;
+    }
+
+    switch (cod)
     {
+    case FS_RTA_OK:
         r.ok = true;
         r.query_id = *(uint32_t *)list_get(vals, 0);
-    }
-    else if (cod == FS_RTA_ERROR)
-    {
+        break;
+
+    case FS_RTA_ERROR:
         r.ok = false;
         r.query_id = *(uint32_t *)list_get(vals, 0);
-        r.err = (t_fs_error)(*(uint8_t *)list_get(vals, 1));
-    }
-    else if (cod == FS_RTA_READ_OK)
-    {
+        r.err = *(uint8_t *)list_get(vals, 1);
+        break;
+
+    case FS_RTA_READ_OK:
         r.ok = true;
         r.es_read = true;
         r.query_id = *(uint32_t *)list_get(vals, 0);
-        r.data = strdup((char *)list_get(vals, 1));
-    }
-    else
-    {
+
+        char *src = list_get(vals, 1);
+        r.data = strdup(src);     // Ahora seguro
+        break;
+
+    default:
         r.ok = false;
         r.err = 255;
+        break;
     }
 
+    // Liberamos SIEMPRE con free cada elemento
     list_destroy_and_destroy_elements(vals, free);
     return r;
 }

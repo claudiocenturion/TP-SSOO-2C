@@ -13,7 +13,7 @@
 extern char* PUNTO_MONTAJE;
 extern t_log* logger;
 extern uint32_t BLOCK_SIZE;
-
+extern int RETARDO_ACCESO_BLOQUE;
 char* path_blocks_hash_index() {
     char* path = malloc(512);
     sprintf(path, "%s/blocks_hash_index.config", PUNTO_MONTAJE);
@@ -92,7 +92,7 @@ void registrar_hash_bloque(const char* md5, int nro_bloque_fisico) {
 char* calcular_hash_bloque_fisico(int nro_bloque) {
     char path[512];
     sprintf(path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque);
-
+    usleep(RETARDO_ACCESO_BLOQUE * 1000);
     FILE* f = fopen(path, "rb");
     if (!f) {
         perror("calcular_hash_bloque_fisico: fopen");

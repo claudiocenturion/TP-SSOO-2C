@@ -10,6 +10,7 @@ char* nombre_error(uint8_t code) {
         case FS_ERR_ESPACIO_INSUFICIENTE: return "Espacio insuficiente";
         case FS_ERR_ESCRITURA_NO_PERMITIDA: return "Escritura no permitida (COMMITED)";
         case FS_ERR_FUERA_DE_LIMITE: return "Lectura/Escritura fuera de limite";
+        case FS_ERR_LECTURA_NO_PERMITIDA: return "Lectura no permitida";
         default: return "Error desconocido";
     }
 }
