@@ -93,7 +93,7 @@ char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logic
     }
 
     char* buffer = malloc(BLOCK_SIZE + 1);
-    memset(buffer, 0, BLOCK_SIZE + 1);
+    memset(buffer, '0', BLOCK_SIZE + 1);
     fread(buffer, 1, BLOCK_SIZE, f);
     fclose(f);
 
@@ -225,7 +225,7 @@ int enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag,
     if (contenido == NULL) {
         //quiro hacer un send de todos 0s para que el worker sepa que no hay contenido
         char* contenido_0s = malloc(BLOCK_SIZE);
-        memset(contenido_0s, 0, BLOCK_SIZE);
+        memset(contenido_0s, '0', BLOCK_SIZE);
         int enviados = send(socket_worker, contenido_0s, BLOCK_SIZE, 0);
         log_error(logger, "No se pudo obtener el bloque logico %d para %s/%s", nro_logico, file, tag);
         return -1;
@@ -423,7 +423,7 @@ void inicializar_bloque_fisico(int nro_bloque) {
 
     int tamanio_block = BLOCK_SIZE;
     char buffer[tamanio_block];
-    memset(buffer, 0, BLOCK_SIZE);
+    memset(buffer, '0', BLOCK_SIZE);
     //memset(buffer, '0', BLOCK_SIZE);
     fwrite(buffer, BLOCK_SIZE, 1, bloque);
 
@@ -633,7 +633,7 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
     // Crear buffer de 128 bytes y rellenarlo con 0
     int tamanio_block = BLOCK_SIZE;
     char buffer[tamanio_block];
-    memset(buffer, 0, BLOCK_SIZE);
+    memset(buffer, '0', BLOCK_SIZE);
 
     // Copiar contenido al inicio del bloque (hasta 128 bytes)
     size_t len = strlen(contenido);

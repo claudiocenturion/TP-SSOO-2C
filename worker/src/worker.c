@@ -43,6 +43,7 @@ int CANT_MARCOS;
 uint32_t TAM_BLOCK;
 uint16_t PC = 0;
 
+extern t_list *lista_lru;
 int fd_storage=0;
 int fd_master=0;
 
@@ -398,7 +399,61 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
     }
     else if (strcmp(token->instruccion, "DELETE") == 0){
         uint32_t op_create = 14;
-        token->query_id = pcb->id;
+        t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        
+        // Primero: buscar y limpiar TODOS los marcos que tienen este file/tag
+        for(int i = 0; i < CANT_MARCOS; i++){
+            if(tabla_de_marcos[i].file != NULL && tabla_de_marcos[i].tag != NULL){
+                if(strcmp(tabla_de_marcos[i].file, token->file) == 0 && 
+                   strcmp(tabla_de_marcos[i].tag, token->tag) == 0){
+                    // Limpiar el marco completamente
+                    free(tabla_de_marcos[i].file);
+                    free(tabla_de_marcos[i].tag);
+                    tabla_de_marcos[i].file = NULL;
+                    tabla_de_marcos[i].tag = NULL;
+                    tabla_de_marcos[i].nro_pagina = -1;
+                    tabla_de_marcos[i].modificado = false;
+                    tabla_de_marcos[i].uso = false;
+                    bitarray_clean_bit(memoria->bitarray_memoria, i);
+                }
+            }
+        }
+        
+        // Segundo: eliminar TODAS las entradas de lista_lru que tengan este file/tag
+        if(lista_lru != NULL){
+            for(int i = list_size(lista_lru) - 1; i >= 0; i--){
+                t_entrada_lru *entrada = list_get(lista_lru, i);
+                if(entrada->file != NULL && entrada->tag != NULL){
+                    if(strcmp(entrada->file, token->file) == 0 && 
+                       strcmp(entrada->tag, token->tag) == 0){
+                        t_entrada_lru *entrada_eliminada = list_remove(lista_lru, i);
+                        free(entrada_eliminada->file);
+                        free(entrada_eliminada->tag);
+                        free(entrada_eliminada);
+                    }
+                }
+            }
+        }
+        
+        // Tercero: eliminar todas las páginas de la tabla de páginas (iterar de atrás hacia adelante)
+        if(tabla_aux != NULL && tabla_aux->tabla_de_paginas != NULL){
+            for(int i = list_size(tabla_aux->tabla_de_paginas) - 1; i >= 0; i--){
+                t_pagina *pagina = list_remove(tabla_aux->tabla_de_paginas, i);
+                free(pagina);
+            }
+        }
+        
+        // Cuarto: liberar y eliminar la tabla
+        if(tabla_aux != NULL){
+            free(tabla_aux->file);
+            free(tabla_aux->tag);
+            list_remove_element(lista_de_tabla_de_paginas, (void *)tabla_aux);
+            if(tabla_aux->tabla_de_paginas != NULL){
+                list_destroy(tabla_aux->tabla_de_paginas);
+            }
+            //free(tabla_aux);
+        }
+        
         enviar_instruccion(conexion_storage, token, 14);
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
         if (worker_chequear_rta_y_abort(conexion_master, r, logger))

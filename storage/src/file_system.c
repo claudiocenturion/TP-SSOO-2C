@@ -107,7 +107,7 @@ void cargar_bitmap_existente(const char* punto_montaje, t_log* logger) {
 void crear_filesystem(const char* punto_montaje, t_log* logger, uint32_t fs_size, uint32_t block_size) {
     char path[512];
     char buffer[block_size];
-    memset(buffer, 0, block_size);
+    memset(buffer, '0', block_size);
 
     log_info(logger, "crear_filesystem: punto_montaje=%s fs_size=%d block_size=%d", punto_montaje, fs_size, block_size);
 
@@ -196,7 +196,7 @@ void enviar_bloque(int socket, int numero_bloque) {
 
     FILE* block = fopen(path, "rb");
     char buffer[BLOCK_SIZE];
-    memset(buffer, 0, BLOCK_SIZE);
+    memset(buffer, '0', BLOCK_SIZE);
 
     if (block != NULL) {
         fread(buffer, 1, BLOCK_SIZE, block);
