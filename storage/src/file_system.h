@@ -17,5 +17,7 @@ void crear_bitmap(const char* punto_montaje,t_log* logger);
 void guardar_bitmap(const char* punto_montaje, t_log* logger);
 //int buscar_bloque_libre(void);
 void cargar_bitmap_existente(const char* punto_montaje,t_log* logger);
+void ocupar_bloque(int index);
+void liberar_bloque(int index);
 
 #endif

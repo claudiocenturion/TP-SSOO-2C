@@ -11,6 +11,13 @@ extern uint32_t FS_SIZE;
 void inicializar_listas(void){
     lista_workers = list_create();
 }
+#define COLOR_RESET   "\033[0m"
+#define COLOR_ROJO    "\033[1;31m"
+#define COLOR_VERDE   "\033[1;32m"
+#define COLOR_AMARILLO "\033[1;33m"
+#define COLOR_AZUL    "\033[1;34m"
+#define COLOR_MAGENTA "\033[1;35m"
+#define COLOR_CIAN    "\033[1;36m"
 
 int hacer_handshake(int socket_cliente, t_log* logger) {
     int32_t handshake;
@@ -371,7 +378,12 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger, "OPERACION: %d", operacion);
 
             memcpy(contenido_recv, list_get(lista, 6), tam_bloque);
-            
+            //logueame el contenido_recv, asegurate de que sea un string
+            char* contenido_str = malloc(tam_bloque + 1);
+            memcpy(contenido_str, contenido_recv, tam_bloque);
+            contenido_str[tam_bloque] = '\0';
+            log_info(logger, COLOR_AMARILLO "Contenido recibido: %s" COLOR_RESET, contenido_str);
+            //free(contenido_str);
             log_info(logger,"[ESCRIBIR_BLOQUE] file=%s tag=%s bloque=%d tam=%d",file_name_recv, tag_recv, bloque_nro, tam_bloque);
             printf("\n");
             usleep(RETARDO_OPERACION * 1000);

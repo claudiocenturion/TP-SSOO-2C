@@ -213,7 +213,7 @@ int reemplazo_lru(int conexion_storage, t_log* logger) {
     pag->presencia = false;
     pag->nro_marco = -1;
     pag->modificado = false;
-    
+
     enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre, logger);
     
 
@@ -582,10 +582,10 @@ t_tabla* duplicar_tabla_de_paginas(t_tabla* tabla_origen){
         t_pagina* pagina = list_get(tabla_origen->tabla_de_paginas, i);
         t_pagina* pagina_destino = malloc(sizeof(t_pagina));
         pagina_destino->nro_pagina = pagina->nro_pagina;
-        pagina_destino->nro_marco = pagina->nro_marco;
-        pagina_destino->presencia = pagina->presencia;
-        pagina_destino->modificado = pagina->modificado;
-        pagina_destino->uso = pagina->uso;
+        pagina_destino->nro_marco = -1;
+        pagina_destino->presencia = false;
+        pagina_destino->modificado = false;
+        pagina_destino->uso = false;
         list_add(tabla_destino->tabla_de_paginas, pagina_destino);
     }
     return tabla_destino;

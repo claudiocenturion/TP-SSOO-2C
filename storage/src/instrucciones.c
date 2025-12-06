@@ -349,49 +349,49 @@ char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) 
 
 
     if (bloque_fisico == 0) {
-        int nuevo_bloque = buscar_bloque_libre();
-        if (nuevo_bloque < 0) {
-            log_error(logger, "No hay bloques fisicos libres");
-            list_destroy_and_destroy_elements(bloques, free);
-            config_destroy(metadata);
-            return NULL;
-        }
-
-        bitarray_set_bit(bitmap, nuevo_bloque);
-
-        guardar_bitmap(PUNTO_MONTAJE, logger); 
-        log_info(logger, "WRITE: bloque físico %d asignado y bitmap persistido", nuevo_bloque);
-        // actualiza metadata
-        char nuevo_str[16];
-        sprintf(nuevo_str, "%d", nuevo_bloque);
-
-        // Reemplazamos el string en la lista
-        char* viejo = list_replace(bloques, nro_logico, strdup(nuevo_str));
-        free(viejo);
-
-        char* blocks_str = generar_string_lista(bloques);
-        config_set_value(metadata, "BLOCKS", blocks_str);
-        config_save(metadata);
-        free(blocks_str);
-
-        // actualiza hardlink del bloque logico
-        char logical_path[512];
-        sprintf(logical_path, "%s/files/%s/%s/logical_blocks/%06d.dat", PUNTO_MONTAJE, file, tag, nro_logico);
-
-        // eliminamos link anterior (apuntaba a 0)
-        unlink(logical_path);
-
-        char physical_path[512];
-        sprintf(physical_path, "%s/physical_blocks/block%04d.dat",  PUNTO_MONTAJE, nuevo_bloque);
-
-        if (link(physical_path, logical_path) < 0) {
-            perror("Error creando hardlinkkkk");
-        }
-
-        log_info(logger, "Bloque logico %d de %s:%s se reasigna de fisico 0 a %d", nro_logico, file, tag, nuevo_bloque);
-
-        bloque_fisico = nuevo_bloque;
+    int nuevo_bloque = buscar_bloque_libre();
+    if (nuevo_bloque < 0) {
+        log_error(logger, "No hay bloques fisicos libres");
+        list_destroy_and_destroy_elements(bloques, free);
+        config_destroy(metadata);
+        return NULL;
     }
+
+    bitarray_set_bit(bitmap, nuevo_bloque);
+    guardar_bitmap(PUNTO_MONTAJE, logger);
+
+    inicializar_bloque_fisico(nuevo_bloque);
+
+    // actualizar metadata BLOCKS
+    char nuevo_str[16];
+    sprintf(nuevo_str, "%d", nuevo_bloque);
+
+    char* viejo = list_replace(bloques, nro_logico, strdup(nuevo_str));
+    free(viejo);
+
+    char* blocks_str = generar_string_lista(bloques);
+    config_set_value(metadata, "BLOCKS", blocks_str);
+    config_save(metadata);
+    free(blocks_str);
+
+    // relink lógico -> físico nuevo
+    char logical_path[512];
+    sprintf(logical_path, "%s/files/%s/%s/logical_blocks/%06d.dat", PUNTO_MONTAJE, file, tag, nro_logico);
+
+    unlink(logical_path);
+
+    char physical_path[512];
+    sprintf(physical_path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nuevo_bloque);
+
+    if (link(physical_path, logical_path) < 0) {
+        perror("Error creando hardlink");
+    }
+
+    log_info(logger, "Bloque logico %d de %s:%s se reasigna de fisico 0 a %d", nro_logico, file, tag, nuevo_bloque);
+
+    bloque_fisico = nuevo_bloque;
+}
+
 
 
     char* contenido = leer_bloque_fisico(bloque_fisico);
@@ -424,6 +424,7 @@ void inicializar_bloque_fisico(int nro_bloque) {
     int tamanio_block = BLOCK_SIZE;
     char buffer[tamanio_block];
     memset(buffer, 0, BLOCK_SIZE);
+    //memset(buffer, '0', BLOCK_SIZE);
     fwrite(buffer, BLOCK_SIZE, 1, bloque);
 
     fclose(bloque);
@@ -483,6 +484,132 @@ char* generar_string_lista(t_list* lista) {
 }
 
 
+
+/*char* generar_lista_blocks(char** blocks)
+{
+    // contar elementos
+    int count = 0;
+    while (blocks[count] != NULL)
+        count++;
+
+    // asumamos máximo 4096 bloques, sobra con 32KB
+    char* result = malloc(32768);
+    result[0] = '\0';
+
+    strcat(result, "[");
+
+    for (int i = 0; i < count; i++) {
+        strcat(result, blocks[i]);
+        if (i < count - 1)
+            strcat(result, ",");
+    }
+
+    strcat(result, "]");
+
+    return result;  // el caller debe free()
+}
+
+
+void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico,
+                            char* contenido, t_log* logger)
+{
+    char metadata_path[512];
+    sprintf(metadata_path, "%s/files/%s/%s/metadata.config",
+            PUNTO_MONTAJE, file, tag);
+
+    t_config* metadata = config_create(metadata_path);
+    if (!metadata) {
+        log_error(logger, "No se pudo abrir metadata de %s/%s", file, tag);
+        return;
+    }
+
+    // Leer array de bloques físicos
+    char** blocks = config_get_array_value(metadata, "BLOCKS");
+    int bloque_fisico = atoi(blocks[nro_logico]);
+
+    // ============================================================
+    //  ⚠️ SI APUNTA A block0000.dat → REASIGNARLO AUTOMÁTICAMENTE
+    // ============================================================
+    if (bloque_fisico == 0) {
+        log_info(logger, "Bloque lógico %d apunta a block0000 → reasignando...",
+                 nro_logico);
+
+        int nuevo_bloque = buscar_bloque_libre();
+        if (nuevo_bloque < 0) {
+            log_error(logger, "No hay bloques libres para reasignar");
+            config_destroy(metadata);
+            return;
+        }
+
+        ocupar_bloque(nuevo_bloque);
+
+        // Reemplazar el bloque físico en el array
+        char* nuevo_bloque_str = malloc(16);
+        sprintf(nuevo_bloque_str, "%d", nuevo_bloque);
+        blocks[nro_logico] = nuevo_bloque_str;
+
+        // Guardar lista actualizada en metadata
+        char* lista_final = generar_lista_blocks(blocks);
+        config_set_value(metadata, "BLOCKS", lista_final);
+        config_save(metadata);
+
+        log_info(logger, "Reasignado: el bloque lógico %d ahora usa block%04d.dat",
+                 nro_logico, nuevo_bloque);
+
+        free(lista_final);
+        bloque_fisico = nuevo_bloque;
+
+        // Actualizar link lógico → físico
+        char logical_path_tmp[512];
+        sprintf(logical_path_tmp,
+                "%s/files/%s/%s/logical_blocks/%06d.dat",
+                PUNTO_MONTAJE, file, tag, nro_logico);
+
+        char physical_path_tmp[512];
+        sprintf(physical_path_tmp,
+                "%s/physical_blocks/block%04d.dat",
+                PUNTO_MONTAJE, nuevo_bloque);
+
+        unlink(logical_path_tmp);
+        link(physical_path_tmp, logical_path_tmp);
+    }
+
+    // ============================================================
+    //  YA ES SEGURO ESCRIBIR EN EL BLOQUE LÓGICO
+    // ============================================================
+
+    char logical_path[512];
+    sprintf(logical_path,
+            "%s/files/%s/%s/logical_blocks/%06d.dat",
+            PUNTO_MONTAJE, file, tag, nro_logico);
+
+    // Crear buffer BLOCK_SIZE inicializado en 0
+    char buffer[BLOCK_SIZE];
+    memset(buffer, 0, BLOCK_SIZE);
+
+    // Copiar contenido (máx BLOCK_SIZE)
+    size_t len = strlen(contenido);
+    if (len > BLOCK_SIZE) len = BLOCK_SIZE;
+    memcpy(buffer, contenido, len);
+
+    usleep(RETARDO_ACCESO_BLOQUE * 1000);
+
+    FILE* f = fopen(logical_path, "wb");
+    if (!f) {
+        log_error(logger, "No se pudo abrir bloque lógico %s", logical_path);
+        config_destroy(metadata);
+        return;
+    }
+
+    fwrite(buffer, 1, BLOCK_SIZE, f);
+    fclose(f);
+
+    log_info(logger, "Bloque lógico %d escrito correctamente → físico block%04d.dat",
+             nro_logico, bloque_fisico);
+
+    config_destroy(metadata);
+}*/
+
 void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* contenido, t_log* logger) {
     char metadata_path[512];
     sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
@@ -512,8 +639,8 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
     size_t len = strlen(contenido);
     printf("len: %zu\n", len);
     if (len > BLOCK_SIZE) len = BLOCK_SIZE;  // evitar overflow
-    //memcpy(buffer, contenido, len);
-    memcpy(buffer, contenido, BLOCK_SIZE);
+    memcpy(buffer, contenido, len);
+    //memcpy(buffer, contenido, BLOCK_SIZE);
 
     // Abrir archivo en modo binario (IMPORTANTE)
     usleep(RETARDO_ACCESO_BLOQUE * 1000);
@@ -543,8 +670,8 @@ int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, 
         return -1;
     }
 
-    if(operacion == 91){
-    char* estado = config_get_string_value(meta, "ESTADO");
+    if (operacion == 91) {
+        char* estado = config_get_string_value(meta, "ESTADO");
         if (strcmp(estado, "COMMITED") == 0) {
             log_info(logger, "FLUSH: File:Tag %s:%s en estado COMMITED, no se persisten cambios", file, tag);
             config_destroy(meta);
@@ -564,7 +691,6 @@ int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, 
     }
 
     int cant_bloques = list_size(bloques);
-
 
     if (nro_logico >= cant_bloques) {
         log_error(logger, "FLUSH: bloque logico %d fuera de rango para %s:%s (cant=%d)", nro_logico, file, tag, cant_bloques);
@@ -587,10 +713,39 @@ int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, 
         return -2;
     }
 
-    // st.st_nlink incluye:
-    //   - 1 enlace por el archivo fisico
-    //   - 1 por cada bloque logico hardlinkeado
-    // Si st_nlink == 2 -> solo 1 bloque lógico lo referencia.
+    // ============================
+    // 🔍 NUEVO: Leer contenido actual y comparar
+    // ============================
+
+    void* contenido_actual = malloc(BLOCK_SIZE);
+    FILE* fr = fopen(physical_path, "rb");
+    if (!fr) {
+        perror("FLUSH: fopen read");
+        free(contenido_actual);
+        list_destroy_and_destroy_elements(bloques, free);
+        config_destroy(meta);
+        return -1;
+    }
+
+    fread(contenido_actual, 1, BLOCK_SIZE, fr);
+    fclose(fr);
+
+    int es_igual = (memcmp(contenido_actual, buffer, BLOCK_SIZE) == 0);
+    free(contenido_actual);
+
+    if (es_igual) {
+        log_info(logger, "FLUSH: contenido igual en %s:%s L=%d F=%d, no se escribe ni hace COW",
+                 file, tag, nro_logico, bloque_fisico);
+
+        list_destroy_and_destroy_elements(bloques, free);
+        config_destroy(meta);
+        return 0;
+    }
+
+    // ============================
+    // SI ES DISTINTO → decidir si directo o COW
+    // ============================
+
     int puede_escribir_directo = (st.st_nlink <= 2);
 
     if (puede_escribir_directo) {
@@ -601,10 +756,11 @@ int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, 
             usleep(RETARDO_ACCESO_BLOQUE * 1000);
             fwrite(buffer, 1, BLOCK_SIZE, f);
             fclose(f);
-            log_info(logger, "FLUSH: %s:%s bloque logico %d escrito directamente en fisico %d", file, tag, nro_logico, bloque_fisico);
+            log_info(logger, "FLUSH: %s:%s bloque logico %d escrito directamente en fisico %d",
+                     file, tag, nro_logico, bloque_fisico);
         }
     } else {
-        // hay varios bloques logicos usando este fisico copy on write
+        // Copy On Write
         int nuevo_bloque = buscar_bloque_libre();
         log_info(logger, COLOR_MAGENTA "FLUSH: nuevo bloque fisico %d" COLOR_RESET, nuevo_bloque);
         if (nuevo_bloque < 0) {
@@ -630,38 +786,34 @@ int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, 
         fwrite(buffer, 1, BLOCK_SIZE, f);
         fclose(f);
 
-        // Actualizar el bloque logico -> nuevo fisico
         char logical_path[512];
         sprintf(logical_path, "%s/files/%s/%s/logical_blocks/%06d.dat", PUNTO_MONTAJE, file, tag, nro_logico);
 
-        // Deslinkear del fisico viejo
         unlink(logical_path);
 
-        // Linkear al fisico nuevo
         if (link(nuevo_physical_path, logical_path) < 0) {
             perror("FLUSH: link COW");
         }
 
         char nuevo_str[16];
         sprintf(nuevo_str, "%d", nuevo_bloque);
-        log_info(logger, COLOR_VERDE "FLUSH: nuevo str %s" COLOR_RESET, nuevo_str);
         char* viejo = list_replace(bloques, nro_logico, strdup(nuevo_str));
-        log_info(logger, COLOR_VERDE "FLUSH: viejo %s" COLOR_RESET, viejo);
         free(viejo);
 
         char* blocks_str = generar_string_lista(bloques);
-        log_info(logger, COLOR_VERDE "FLUSH: blocks_str %s" COLOR_RESET, blocks_str);
         config_set_value(meta, "BLOCKS", blocks_str);
         config_save(meta);
         free(blocks_str);
 
-        log_info(logger, "FLUSH: COW en %s:%s bloque logico %d, fisico %d -> %d", file, tag, nro_logico, bloque_fisico, nuevo_bloque);
+        log_info(logger, "FLUSH: COW en %s:%s bloque logico %d, fisico %d -> %d",
+                 file, tag, nro_logico, bloque_fisico, nuevo_bloque);
     }
 
     list_destroy_and_destroy_elements(bloques, free);
     config_destroy(meta);
     return 0;
 }
+
 
 
 
