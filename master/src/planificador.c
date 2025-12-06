@@ -98,31 +98,36 @@ void interrumpir_error(worker* worker_prueba){
 }
 
 void* aplicar_aging(void* arg){
-    PCB* query = (PCB*) arg;
+    argumentos_hilo_aging *args = (argumentos_hilo_aging*) arg;
+    PCB* query = args->query;
+    t_log* logger = args->logger;
     printf("CREANDO HILO AGING\n");
     while(1){
         usleep(atoi(TIEMPO_AGING)*1000);
         //sem_wait(&sem_aging);
         if(query->estado == READY && query->prioridad > 0){
-            
+            int prioridad_anterior = query->prioridad;
             //query->tiempo_esperando++;
             query->prioridad--;
+            log_info(logger, "# Query <%d> Cambio de prioridad: <%d> - <%d>", query->id, prioridad_anterior, query->prioridad);
             //printf("Tiempo de espera: %d\n", query->tiempo_esperando);
-            printf("Query %d: Aumentando prioridad: %d\n", query->id, query->prioridad);
             sem_post(&sem_replanificar);
         }
         else{
-            //printf("No se puede aumentar la prioridad de la query %d y su prioridad es %d y su estado es %d\n", query->id, query->prioridad, query->estado);
-            //break;
+           
         }
         //else{break;}
     }
     return NULL;
 }
 
-void query_aging(PCB* query){
+void query_aging(PCB* query, t_log* logger){
+    argumentos_hilo_aging *args = malloc(sizeof(argumentos_hilo_aging));
+    args->query = query;
+    args->logger = logger;
+
     pthread_t hilo_aging;
-    pthread_create(&hilo_aging, NULL, aplicar_aging, (void*) query);
+    pthread_create(&hilo_aging, NULL, aplicar_aging, (void*) args);
     pthread_detach(hilo_aging);
 }
 
@@ -186,10 +191,7 @@ void* hilo_replanificador(void* args_ptr) {
                 PCB* query_a_desalojar = buscar_query_por_query_id(w->query_id);
                 interrumpir(w);
                 log_info(logger, "Se desaloja la Query <%d> (<%d>) del Worker <%d> - Motivo: <PRIORIDAD>", query_a_desalojar->id, query_a_desalojar->prioridad, w->id);
-                pthread_mutex_lock(&mutex_query);
-                //queue_pop(cola_ready);
-                //pop(cola_ready_aging);
-                pthread_mutex_unlock(&mutex_query);
+                
                 log_warning(logger,"SALE de la cola de READY");
         
                     w->libre = false;
@@ -200,8 +202,6 @@ void* hilo_replanificador(void* args_ptr) {
                 
                 uint32_t cancelar_query = 1;
                 enviar_pcb(w->cpu_fd, query_a_replanificar, cancelar_query);
-                log_warning(logger,"Se envio el ID de la QUERY al worker");
-                printf("EL PATH SE MANDO\n");
                 log_info(logger, "Se envía la Query <%d> al Worker <%d>", query_a_replanificar->id, w->id);
             }
             else if (w == NULL) {

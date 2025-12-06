@@ -8,7 +8,7 @@ void log_estado_workers(t_list* lista_workers, t_log* logger);
 worker* seleccionar_worker(t_list* lista_workers, uint8_t prioridad_query, char* algoritmo_planificacion);
 void interrumpir(worker* worker_prueba);
 void interrumpir_error(worker* worker_prueba);
-void query_aging(PCB* query);
+void query_aging(PCB* query, t_log* logger);
 void* aplicar_aging(void* arg);
 void replanificar(t_list* lista_workers, t_log* logger);
 void push(t_list* pila, void* elemento);

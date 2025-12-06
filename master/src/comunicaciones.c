@@ -28,7 +28,7 @@ PCB *buscar_query_por_id(uint8_t query_id, t_log *logger);
 
 void inicializar_semaforos(void){
     sem_init(&sem_replanificar, 0, 0);
-    sem_init(&sem_aging, 0, 1);
+    sem_init(&sem_aging, 0, 0);
 }
 
 void inicializar_listas(void){
@@ -159,7 +159,7 @@ void *atender_cliente(void *args_ptr){
     t_list *lista = NULL;
     while (1){
         int cod_op = recibir_operacion(*cliente_fd);
-        log_info(logger, "El cod_op es: %d", cod_op);
+        //log_info(logger, "El cod_op es: %d", cod_op);
         switch (cod_op){
         case MENSAJE:
             recibir_mensaje(*cliente_fd, logger);
@@ -190,7 +190,7 @@ void *atender_cliente(void *args_ptr){
             pthread_mutex_unlock(&mutex_query);
             if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0 && atoi(TIEMPO_AGING) != 0){
                 sem_post(&sem_replanificar);
-                query_aging(query);
+                query_aging(query, logger);
             }else{
                 sem_post(&sem_replanificar);
             }
@@ -312,12 +312,15 @@ void *atender_cliente(void *args_ptr){
                     pthread_mutex_lock(&mutex_query);
                     push(cola_ready_aging, query_aux);
                     pthread_mutex_unlock(&mutex_query);
-                    log_info(logger, COLOR_VERDE "Query %d desalojada con estado %d" COLOR_RESET, query_aux->id, query_aux->estado);
+                    log_info(logger, "Se desaloja la Query <%d> (<%d>) del Worker <%d> - Motivo: <PRIORIDAD>", query_aux->id, query_aux->prioridad, worker_desalojado->id);
+                    
+                    //log_info(logger, COLOR_VERDE "Query %d desalojada con estado %d" COLOR_RESET, query_aux->id, query_aux->estado);
                     break;
                 }
             }
             sem_post(&sem_replanificar);
-            send(query_desalojada->fd_query, &query_desalojada->id, sizeof(uint8_t), 0);
+            
+            //send(query_desalojada->fd_query, &query_desalojada->id, sizeof(uint8_t), 0);
             log_info(logger, "Query %d desalojada y agregada a la cola de READY", query_desalojada->id);
 
             break;
@@ -331,7 +334,16 @@ void *atender_cliente(void *args_ptr){
             char *contenido = list_get(lista, 1);
             char *file = list_get(lista, 2);
             char *tag = list_get(lista, 3);
-            log_info(logger, "Contenido leido: %s", contenido);
+            //log_info(logger, "Contenido leido: %s", contenido);
+            
+            worker *worker_read = NULL;
+            for (int i = 0; i < list_size(lista_workers); i++){
+                worker *worker_aux = (worker *)list_get(lista_workers, i);
+                if (worker_aux->cpu_fd == *cliente_fd){ // usamos el fd del cliente que envió QUERY_FINISH
+                    worker_read = worker_aux;
+                    break;
+                }
+            }
             
             for (int i = 0; i < list_size(lista_querys); i++){
                 PCB *query_aux = (PCB *)list_get(lista_querys, i);
@@ -346,6 +358,7 @@ void *atender_cliente(void *args_ptr){
                     free(contenido);
                     free(file);
                     free(tag);
+                    log_info(logger, "## Se envía un mensaje de lectura de la Query <%d> en el Worker <%d> al Query Control", query_aux->id, worker_read->id);
                     break;
                 }
             }
@@ -394,7 +407,7 @@ int esperar_cliente(int socket_servidor, t_log *logger){
     pthread_detach(thread_replanificador);
     while (1){
         int cliente_fd = accept(socket_servidor, NULL, NULL);
-        log_info(logger, "Se conectó un cliente!");
+        //log_info(logger, "Se conectó un cliente!");
 
         argumentos_hilo *args = malloc(sizeof(argumentos_hilo));
         args->cliente_fd = cliente_fd;
