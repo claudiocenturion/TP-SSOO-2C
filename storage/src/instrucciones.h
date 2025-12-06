@@ -11,9 +11,9 @@
 #include <commons/bitarray.h>
 #include <commons/config.h>
 
-void crear_file_tag(char* file, char* tag);
+void crear_file_tag(char* file, char* tag, uint32_t query_id);
 char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logico, t_log* logger);
-void modificar_tamanio(char* file, char* tag, uint32_t tamanio);
+void modificar_tamanio(char* file, char* tag, uint32_t tamanio_nuevo, uint32_t query_id);
 int enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag, uint16_t nro_logico, t_log* logger);
 char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico);
 void inicializar_bloque_fisico(int nro_bloque);
@@ -23,8 +23,8 @@ void escribir_bloque_logico(char* file, char* tag, uint16_t nro_logico, char* co
 void recibir_pagina(int socket_cliente, t_log* logger);
 void ejecutar_tag(char* origen_file, char* origen_tag, char* destino_file, char* destino_tag);
 int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, const void* buffer, t_log* logger, uint8_t operacion);
-void commit_file_tag(const char* file, const char* tag);
-void tag_file(const char* file_origen, const char* tag_origen, const char* file_destino, const char* tag_destino);
-void delete_file_tag(const char* file, const char* tag);
+void commit_file_tag(const char* file, const char* tag, uint32_t query_id);
+void tag_file(const char* file_origen, const char* tag_origen, const char* file_destino, const char* tag_destino, uint32_t query_id);
+void delete_file_tag(const char* file, const char* tag, uint32_t query_id);
 int buscar_bloque_libre(void);
 #endif

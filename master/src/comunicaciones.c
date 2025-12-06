@@ -212,6 +212,9 @@ void *atender_cliente(void *args_ptr){
             pthread_mutex_unlock(&mutex_worker);
             log_info(logger, "Se conecta el Worker %d - Cantidad total de Workers: %d", worker_nuevo->id, list_size(lista_workers));
             sem_post(&sem_replanificar); // sacar?
+
+            list_destroy_and_destroy_elements(lista, free);
+
             break;
 
         case QUERY_FINISH:

@@ -119,7 +119,7 @@ void* atender_cliente(void* args_ptr) {
 
             usleep(RETARDO_OPERACION * 1000);
 
-            crear_file_tag(inst->file, inst->tag);
+            crear_file_tag(inst->file, inst->tag, inst->query_id);
 
             storage_enviar_ok(*cliente_fd, inst->query_id);
             free(inst->instruccion);
@@ -160,7 +160,7 @@ void* atender_cliente(void* args_ptr) {
 
             if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
             usleep(RETARDO_OPERACION * 1000);
-            modificar_tamanio(inst->file, inst->tag, inst->tamanio);
+            modificar_tamanio(inst->file, inst->tag, inst->tamanio, inst->query_id);
             storage_enviar_ok(*cliente_fd, inst->query_id);
             free(inst->instruccion);
             free(inst->file);
@@ -246,7 +246,7 @@ void* atender_cliente(void* args_ptr) {
                 storage_enviar_error(*cliente_fd, inst->query_id, err);
             } else {
                 usleep(RETARDO_OPERACION * 1000);
-                tag_file(inst->file, inst->tag, file_destino, tag_destino);
+                tag_file(inst->file, inst->tag, file_destino, tag_destino, inst->query_id);
                 storage_enviar_ok(*cliente_fd, inst->query_id);
             }
             free(inst->instruccion);
@@ -274,7 +274,7 @@ void* atender_cliente(void* args_ptr) {
             if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
 
             usleep(RETARDO_OPERACION * 1000);
-            commit_file_tag(inst->file, inst->tag);
+            commit_file_tag(inst->file, inst->tag, inst->query_id);
 
             storage_enviar_ok(*cliente_fd, inst->query_id);
             free(inst->instruccion);
@@ -383,7 +383,6 @@ void* atender_cliente(void* args_ptr) {
             memcpy(contenido_str, contenido_recv, tam_bloque);
             contenido_str[tam_bloque] = '\0';
             log_info(logger, COLOR_AMARILLO "Contenido recibido: %s" COLOR_RESET, contenido_str);
-            //free(contenido_str);
             log_info(logger,"[ESCRIBIR_BLOQUE] file=%s tag=%s bloque=%d tam=%d",file_name_recv, tag_recv, bloque_nro, tam_bloque);
             printf("\n");
             usleep(RETARDO_OPERACION * 1000);
@@ -401,6 +400,7 @@ void* atender_cliente(void* args_ptr) {
                 storage_enviar_ok(*cliente_fd, place_holder);
             }
 
+            free(contenido_str);
             free(file_name_recv);
             free(tag_recv);
             free(contenido_recv);
@@ -425,7 +425,7 @@ void* atender_cliente(void* args_ptr) {
                 if (err) { storage_enviar_error(*cliente_fd, inst->query_id, err); free(inst); break; }
 
                 usleep(RETARDO_OPERACION * 1000);
-                delete_file_tag(inst->file, inst->tag);
+                delete_file_tag(inst->file, inst->tag, inst->query_id);
                 storage_enviar_ok(*cliente_fd, inst->query_id); 
 
                 free(inst->instruccion);

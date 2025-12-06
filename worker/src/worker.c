@@ -123,7 +123,7 @@ void leer_archivo_query(PCB *query_ejecutar, t_log *logger, int conexion_master,
         pthread_mutex_unlock(&mutex_control);
 
         if (stop){
-            log_warning(logger, "Desalojo detectado durante la ejecución de %d", query_ejecutar->id);
+            log_warning(logger, "## Query <%d>: Desalojada por pedido del Master",query_ejecutar->id);
             if(stop_error==false)flush_por_desalojo(query_ejecutar, conexion_storage, logger);
             enviar_pcb(conexion_master, query_ejecutar, 99);
             fclose(archivo);
@@ -152,25 +152,30 @@ void leer_archivo_query(PCB *query_ejecutar, t_log *logger, int conexion_master,
 
         // según la instrucción, parseamos los parámetros correctos
         if (strcmp(token->instruccion, "CREATE") == 0){
+            log_info(logger, "## Query %d: FETCH - Program Counter: %d - %s", query_ejecutar->id, query_ejecutar->pc, token->instruccion);
             token->file_tag = strtok(NULL, " ");
         }
         else if (strcmp(token->instruccion, "TRUNCATE") == 0){
+            log_info(logger, "## Query %d: FETCH - Program Counter: %d - %s", query_ejecutar->id, query_ejecutar->pc, token->instruccion);
             token->file_tag = strtok(NULL, " ");
             char *tamanio_str = strtok(NULL, " ");
             token->tamanio = tamanio_str ? atoi(tamanio_str) : 0;
         }
         else if (strcmp(token->instruccion, "WRITE") == 0){
+            log_info(logger, "## Query %d: FETCH - Program Counter: %d - %s", query_ejecutar->id, query_ejecutar->pc, token->instruccion);
             token->file_tag = strtok(NULL, " ");
             token->direccion = strtok(NULL, " ");
             token->contenido = strtok(NULL, " ");
         }
         else if (strcmp(token->instruccion, "READ") == 0){
+            log_info(logger, "## Query %d: FETCH - Program Counter: %d - %s", query_ejecutar->id, query_ejecutar->pc, token->instruccion);
             token->file_tag = strtok(NULL, " ");
             token->direccion = strtok(NULL, " ");
             char *tamanio_str = strtok(NULL, " ");
             token->tamanio = tamanio_str ? atoi(tamanio_str) : 0;
         }
         else if (strcmp(token->instruccion, "TAG") == 0){
+            log_info(logger, "## Query %d: FETCH - Program Counter: %d - %s", query_ejecutar->id, query_ejecutar->pc, token->instruccion);
             token->file_tag = strtok(NULL, " ");
             token->file_tag_destino = strtok(NULL, " ");
         }
@@ -178,10 +183,12 @@ void leer_archivo_query(PCB *query_ejecutar, t_log *logger, int conexion_master,
                  strcmp(token->instruccion, "FLUSH") == 0 ||
                  strcmp(token->instruccion, "DELETE") == 0)
         {
+            log_info(logger, "## Query %d: FETCH - Program Counter: %d - %s", query_ejecutar->id, query_ejecutar->pc, token->instruccion);
             token->file_tag = strtok(NULL, " ");
         }
         else if (strcmp(token->instruccion, "END") == 0)
         {
+            log_info(logger, "## Query %d: FETCH - Program Counter: %d - %s", query_ejecutar->id, query_ejecutar->pc, token->instruccion);
             // no tiene parámetros
         }
         log_info(logger, "Ejecutando instrucción: %s", token->instruccion);
@@ -265,6 +272,16 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
             worker_enviar_error_master(conexion_master, token->query_id, FS_ERR_FUERA_DE_LIMITE) ;
             //return;
         }
+
+        int desplazamiento_fisica = atoi(token->direccion) % TAM_BLOCK;
+        if(tabla_aux!=NULL){
+        int nro_pag_fisica = obtener_nro_pagina(atoi(token->direccion), TAM_BLOCK);
+        t_pagina* pagina_direccion = buscar_pagina(tabla_aux->tabla_de_paginas, nro_pag_fisica);
+        int direccion_f = pagina_direccion->nro_marco*TAM_BLOCK+desplazamiento_fisica;
+        log_info(logger, COLOR_VERDE "Query <%d>: Acción: <ESCRIBIR> - Dirección Física: <%d> - Valor: <%s>" COLOR_RESET, token->query_id, direccion_f , token->contenido);
+        } else{
+        log_info(logger, COLOR_VERDE "Query <%d>: Acción: <ESCRIBIR> - Dirección Física: <%d> - Valor: <%s>" COLOR_RESET, token->query_id,16 , token->contenido);
+        }
     }
     else if (strcmp(token->instruccion, "READ") == 0){
         uint32_t op_create = 10;
@@ -287,7 +304,18 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
             worker_enviar_error_master(conexion_master, token->query_id, FS_ERR_FUERA_DE_LIMITE);
             return;
         }
-        log_info(logger, COLOR_VERDE "Contenido leido: %s" COLOR_RESET, contenido);
+        int desplazamiento_fisica = atoi(token->direccion) % TAM_BLOCK;
+        
+        if(tabla_aux!=NULL){
+        int nro_pag_fisica = obtener_nro_pagina(atoi(token->direccion), TAM_BLOCK);
+        t_pagina* pagina_direccion = buscar_pagina(tabla_aux->tabla_de_paginas, nro_pag_fisica);
+        int direccion_f = pagina_direccion->nro_marco*TAM_BLOCK+desplazamiento_fisica;
+        log_info(logger, COLOR_VERDE "Query <%d>: Acción: <LEER> - Dirección Física: <%d> - Valor: <%s>" COLOR_RESET, token->query_id, direccion_f ,contenido);
+        } else{
+        log_info(logger, COLOR_VERDE "Query <%d>: Acción: <LEER> - Dirección Física: <%d> - Valor: <%s>" COLOR_RESET, token->query_id,16 , contenido);
+        }
+        
+
         int cod_op = 100;
         t_paquete *paquete = crear_paquete(cod_op);
 
@@ -476,7 +504,7 @@ void *hilo_escucha_master(void *arg){
 
         switch (codigo){
         case DESALOJO:
-            log_warning(logger, "Recibí señal de DESALOJO del master");
+            log_warning(logger, "## Query <QUERY_ID>: Desalojada por pedido del Master");
 
             pthread_mutex_lock(&mutex_control);
             detener_ejecucion = true;
@@ -504,6 +532,7 @@ void *hilo_escucha_master(void *arg){
             list_add(cola_pendiente, pcb);
             pthread_mutex_unlock(&mutex_pending);
             sem_post(&sem_pending);
+            log_info(logger, "## Query %d:  Query. El path de operaciones es: %s", pcb->id, pcb->path_query);
             log_info(logger, "Nueva QUERY %d recibida y en la cola: %s", pcb->id, pcb->path_query);
             break;
         }

@@ -22,10 +22,10 @@ extern t_log* logger;
 extern char* PUNTO_MONTAJE;
 extern uint32_t BLOCK_SIZE;
 //t_bitarray* bitmap; 
-#define PHYSICAL_PATH "/home/claudio/storage/physical_blocks"
+#define PHYSICAL_PATH "/home/utnso/storage/physical_blocks"
 
 // Crear un nuevo File:Tag
-void crear_file_tag(char* file, char* tag) {
+void crear_file_tag(char* file, char* tag, uint32_t query_id) {
     char path_file[256];
     char path_tag[512];
     char path_metadata[512];
@@ -58,13 +58,13 @@ void crear_file_tag(char* file, char* tag) {
     sprintf(path_logical, "%s/logical_blocks", path_tag);
     mkdir(path_logical, 0777);
 
-    log_info(logger, "CREATE -> File: %s | Tag: %s creado correctamente", file, tag);
+    log_info(logger, "##<%d> - File Creado <%s>:<%s>",query_id, file, tag);
 }
 
 char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logico, t_log* logger) {
 
     char metadata_path[512];
-    sprintf(metadata_path, "/home/claudio/storage/files/%s/%s/metadata.config", file, tag);
+    sprintf(metadata_path, "/home/utnso/storage/files/%s/%s/metadata.config", file, tag);
 
     t_config* meta = config_create(metadata_path);
     if (!meta) {
@@ -79,7 +79,7 @@ char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logic
     }
 
     int bloque_fisico = atoi(bloques[nro_bloque_logico]);
-    log_info(logger, "Leyendo bloque logico %d fisico %d", nro_bloque_logico, bloque_fisico);
+    log_info(logger, "##<QUERY_ID> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <BLOQUE>", file, tag, nro_bloque_logico);
 
 
     char bloque_path[512];
@@ -106,7 +106,7 @@ char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logic
     return buffer;
 }
 
-void modificar_tamanio(char* file, char* tag, uint32_t tamanio_nuevo) {
+void modificar_tamanio(char* file, char* tag, uint32_t tamanio_nuevo, uint32_t query_id) {
 
     // Validación básica: múltiplo del tamaño de bloque
     if (tamanio_nuevo % BLOCK_SIZE != 0) {
@@ -156,7 +156,8 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio_nuevo) {
             sprintf(logical_path, "%s/%06d.dat", logical_dir, i);
 
             if (unlink(logical_path) == 0) {
-                log_info(logger, "Hard link eliminado: %s (bloque logico %d -> fisico %d)", logical_path, i, nro_fisico);
+                //log_info(logger, "Hard link eliminado: %s (bloque logico %d -> fisico %d)", logical_path, i, nro_fisico);
+                log_info(logger, "##<%d> - <%s>:<%s> Se eliminó el hard link del bloque lógico <%d> al bloque físico <%d>", query_id, file, tag, i, nro_fisico);
             }
 
             // Si el bloque físico no es el 0, ver si queda sin referencias
@@ -169,7 +170,7 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio_nuevo) {
                     // si solo queda el propio archivo físico (nlink == 1), ya no lo referencia ningun bloque logico
                     if (st.st_nlink == 1) {
                         bitarray_clean_bit(bitmap, nro_fisico);
-                        log_info(logger, "Bloque fisico liberado (por truncate): %d", nro_fisico);
+                        log_info(logger, "##<%d> - Bloque Físico Liberado - Número de Bloque: <%d>", query_id, nro_fisico);
                     }
                 }
             }
@@ -207,8 +208,8 @@ void modificar_tamanio(char* file, char* tag, uint32_t tamanio_nuevo) {
     config_save(meta);
     guardar_bitmap(PUNTO_MONTAJE, logger);
     log_info(logger, "TRUNCATE: bitmap persistido en disco");
-    log_info(logger, "File Truncado %s:%s - Tamaño anterior: %u - Tamaño nuevo: %u", file, tag, tamanio_actual, tamanio_nuevo);
-
+//    log_info(logger, "File Truncado %s:%s - Tamaño anterior: %u - Tamaño nuevo: %u", file, tag, tamanio_actual, tamanio_nuevo);
+    log_info(logger, "##<%d> - File Truncado %s:%s - Tamaño: %u", query_id , file, tag, tamanio_actual);
     free(bloques_str);
     list_destroy_and_destroy_elements(bloques, free);
     config_destroy(meta);
@@ -245,73 +246,6 @@ int enviar_bloque_a_worker(int socket_worker, const char* file, const char* tag,
     free(contenido);
     return 0;
 }
-
-/*
-char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) {
-
-    char metadata_path[512];
-    sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
-
-    t_config* metadata = config_create(metadata_path);
-    if (!metadata) {
-        log_error(logger, "No se pudo abrir metadata de %s:%s", file, tag);
-        return NULL;
-    }
-
-    t_list* bloques = config_get_array_value(metadata, "BLOCKS");
-    int cant_bloques = list_size(bloques);
-
-    int bloque_fisico = -1;
-
-    if (nro_logico < cant_bloques) {
-        char* str = list_get(bloques, nro_logico);
-        bloque_fisico = atoi(str);
-    }
-
-    else {
-
-        bloque_fisico = buscar_bloque_libre();
-        if (bloque_fisico < 0) {
-            log_error(logger, "No hay bloques fisicos libres");
-            config_destroy(metadata);
-            return NULL;
-        }
-        bitarray_set_bit(bitmap, bloque_fisico);
-
-        char nuevo_bloque[16];
-        sprintf(nuevo_bloque, "%d", bloque_fisico);
-        list_add(bloques, strdup(nuevo_bloque));
-        config_set_value(metadata, "BLOCKS", generar_string_lista(bloques));
-        config_save(metadata);
-
-        inicializar_bloque_fisico(bloque_fisico);
-
-        char logical_path[512];
-        sprintf(logical_path, "%s/files/%s/%s/logical_blocks/%06d.dat", PUNTO_MONTAJE, file, tag, nro_logico);
-
-        char logical_carpeta[512];
-        sprintf(logical_carpeta, "%s/files/%s/%s/logical_blocks",  PUNTO_MONTAJE, file, tag);
-        mkdir(logical_carpeta, 0777);
-
-        char physical_path[512];
-        sprintf(physical_path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, bloque_fisico);
-
-        if (link(physical_path, logical_path) < 0) {
-            perror("Error creando hardlink bloque logicooooooooooo");
-        }
-
-        log_info(logger, "Nuevo bloque logico %d creado y linkeado al fisico %d", nro_logico, bloque_fisico);
-    }
-
-    // leer el bloque fisico
-    char* contenido = leer_bloque_fisico(bloque_fisico);
-
-    config_destroy(metadata);
-    list_destroy_and_destroy_elements(bloques, free);
-
-    return contenido;
-}*/
- 
 
 char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) {
 
@@ -402,17 +336,6 @@ char* obtener_o_crear_bloque_logico(char* file, char* tag, uint16_t nro_logico) 
     return contenido;
 }
 
-
-/*int obtener_bloque_fisico_libre() {
-    int max_bits = bitarray_get_max_bit(bitmap);
-
-    for (int i = 0; i < max_bits; i++) {
-        if (!bitarray_test_bit(bitmap, i)) {
-            return i; // libre
-        }
-    }
-    return -1; // no hay espacio
-}*/
 void inicializar_bloque_fisico(int nro_bloque) {
 
     char path[512];
@@ -713,10 +636,6 @@ int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, 
         return -2;
     }
 
-    // ============================
-    // 🔍 NUEVO: Leer contenido actual y comparar
-    // ============================
-
     void* contenido_actual = malloc(BLOCK_SIZE);
     FILE* fr = fopen(physical_path, "rb");
     if (!fr) {
@@ -742,10 +661,6 @@ int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, 
         return 0;
     }
 
-    // ============================
-    // SI ES DISTINTO → decidir si directo o COW
-    // ============================
-
     int puede_escribir_directo = (st.st_nlink <= 2);
 
     if (puede_escribir_directo) {
@@ -756,8 +671,9 @@ int flush_bloque_logico(const char* file, const char* tag, uint16_t nro_logico, 
             usleep(RETARDO_ACCESO_BLOQUE * 1000);
             fwrite(buffer, 1, BLOCK_SIZE, f);
             fclose(f);
-            log_info(logger, "FLUSH: %s:%s bloque logico %d escrito directamente en fisico %d",
-                     file, tag, nro_logico, bloque_fisico);
+            //log_info(logger, "FLUSH: %s:%s bloque logico %d escrito directamente en fisico %d", file, tag, nro_logico, bloque_fisico);
+            log_info(logger, "##<QUERY_ID> - Bloque Lógico Escrito <%s>:<%s> - Número de Bloque: <%d>", file, tag, nro_logico);
+            
         }
     } else {
         // Copy On Write
@@ -972,7 +888,7 @@ void ejecutar_tag(char* origen_file, char* origen_tag, char* destino_file, char*
 }
 
 
-void commit_file_tag(const char* file, const char* tag) {
+void commit_file_tag(const char* file, const char* tag, uint32_t query_id) {
 
     char metadata_path[512];
     sprintf(metadata_path, "%s/files/%s/%s/metadata.config", PUNTO_MONTAJE, file, tag);
@@ -1054,12 +970,14 @@ void commit_file_tag(const char* file, const char* tag) {
                 }
             }
 
-            log_info(logger, "COMMIT: %s:%s bloque logico %d deduplicado -> fisico %d (antes %d)", file, tag, i, bloque_existente, bloque_fisico_actual);
+            //log_info(logger, "COMMIT: %s:%s bloque logico %d deduplicado -> fisico %d (antes %d)", file, tag, i, bloque_existente, bloque_fisico_actual);
+            log_info(logger, "##<%d> - <%s>:<%s> Bloque Lógico <%d> se reasigna de <%d> a <BLOQUE_FISICO_CONFIRMADO>", query_id, file, tag, i, bloque_existente, bloque_fisico_actual);
         } else {
             // No hay otro bloque con el mismo hash (o el mismo es el primero):
             // Registramos hash -> bloque_fisico_actual en el índice
             registrar_hash_bloque(md5, bloque_fisico_actual);
             log_info(logger, "COMMIT: %s:%s bloque logico %d registrado en hash index (fisico %d)", file, tag, i, bloque_fisico_actual);
+            //log_info(logger, "##<QUERY_ID> - <%s>:<%s> Bloque Lógico <%d> se reasigna de <%d> a <BLOQUE_FISICO_CONFIRMADO>", file, tag, i, bloque_fisico_actual);
         }
 
         free(md5);
@@ -1075,10 +993,11 @@ void commit_file_tag(const char* file, const char* tag) {
     list_destroy_and_destroy_elements(bloques, free);
     config_destroy(meta);
 
-    log_info(logger, "COMMIT: %s:%s marcado como COMMITED", file, tag);
+    //log_info(logger, "COMMIT: %s:%s marcado como COMMITED", file, tag);
+    log_info(logger, "##<%d> - Commit de File:Tag %s:%s", query_id, file, tag);
 }
 
-void tag_file(const char* file_origen, const char* tag_origen, const char* file_destino, const char* tag_destino){
+void tag_file(const char* file_origen, const char* tag_origen, const char* file_destino, const char* tag_destino, uint32_t query_id){
     char path_tag_origen[512];
     char path_tag_destino[512];
 
@@ -1204,7 +1123,7 @@ void tag_file(const char* file_origen, const char* tag_origen, const char* file_
         }
     }
 
-    log_info(logger, "TAG: creado %s:%s a partir de %s:%s", file_destino, tag_destino, file_origen, tag_origen);
+    log_info(logger, "##<%d> - Tag creado %s:%s", query_id, file_destino, tag_destino);
 
     list_destroy_and_destroy_elements(bloques, free);
     config_destroy(meta_origen);
@@ -1212,7 +1131,7 @@ void tag_file(const char* file_origen, const char* tag_origen, const char* file_
 }
 
 
-void delete_file_tag(const char* file, const char* tag) {
+void delete_file_tag(const char* file, const char* tag, uint32_t query_id) {
     char tag_path[512];
     char metadata_path[512];
     char logical_dir[512];
@@ -1300,7 +1219,7 @@ void delete_file_tag(const char* file, const char* tag) {
     }
 
     if (rmdir(tag_path) == 0) {
-        log_info(logger, "DELETE: directorio de Tag %s:%s eliminado (%s)", file, tag, tag_path);
+        log_info(logger, "##<%d> - Tag Eliminado %s:%s", query_id, file, tag);
     } else {
         log_warning(logger, "DELETE: no se pudo eliminar directorio %s: %s", tag_path, strerror(errno));
     }
