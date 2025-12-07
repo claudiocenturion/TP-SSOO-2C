@@ -504,16 +504,12 @@ void *hilo_escucha_master(void *arg){
 
         switch (codigo){
         case DESALOJO:
-            log_warning(logger, "## Query <QUERY_ID>: Desalojada por pedido del Master");
-
             pthread_mutex_lock(&mutex_control);
             detener_ejecucion = true;
             pthread_mutex_unlock(&mutex_control);
             break;
 
         case DESALOJO_ERROR:
-            log_warning(logger, "Recibí señal de DESALOJO del master");
-
             pthread_mutex_lock(&mutex_control);
             desalojo_error = true;
             detener_ejecucion = true;

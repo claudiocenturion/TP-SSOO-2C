@@ -13,9 +13,17 @@ PCB* crear_pcb(int fd_query, char* path, uint32_t path_length, uint8_t prioridad
     pcb_nuevo->estado = READY;
     pcb_nuevo->pc = 0;
     pcb_nuevo->id= ID_QUERY++;
-    pcb_nuevo->tabla_de_paginas = NULL;
+    //pcb_nuevo->tabla_de_paginas = NULL;
+    sem_init(&pcb_nuevo->sem_aging_query, 0, 0);
     return pcb_nuevo;
 }
+
+void destruir_pcb(PCB* pcb){
+    free(pcb->path_query);
+    sem_destroy(&pcb->sem_aging_query);
+    free(pcb);
+}
+
 
 worker* crear_worker(uint16_t id, int cpu_fd) {
     worker* nuevo_worker = malloc(sizeof(worker));

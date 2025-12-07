@@ -49,7 +49,7 @@ typedef enum {
 
 typedef enum {
     FS_ERR_NONE = 0,
-
+    WORKER_DESCONECTADO = 35,
     FS_ERR_FILETAG_INEXISTENTE      = 36,
     FS_ERR_FILETAG_PREEXISTE        = 37,
     FS_ERR_ESPACIO_INSUFICIENTE     = 38,

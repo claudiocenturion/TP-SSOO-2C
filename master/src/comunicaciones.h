@@ -10,7 +10,7 @@ typedef struct {
 } argumentos_hilo;
 
 typedef struct {
-    PCB* query;
+    int query_id;
     t_log* logger;
 } argumentos_hilo_aging;
 

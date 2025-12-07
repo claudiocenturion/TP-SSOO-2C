@@ -11,6 +11,7 @@
 #include <commons/collections/list.h>
 #include <commons/collections/dictionary.h>
 #include <string.h>
+#include <semaphore.h>
 
 typedef enum {
     READY,
@@ -27,7 +28,8 @@ typedef struct {
     uint8_t id;
     int prioridad;
     uint16_t pc;
-    t_list* tabla_de_paginas;
+    //t_list* tabla_de_paginas;
+    sem_t sem_aging_query;
 }PCB;
 
 typedef struct{
@@ -41,7 +43,7 @@ typedef struct{
 }worker;
 
 PCB* crear_pcb(int fd_query, char* path, uint32_t path_length, uint8_t prioridad);
-
+void destruir_pcb(PCB* pcb);
 worker* crear_worker(uint16_t id, int cpu_fd);
 
 #endif

@@ -77,7 +77,8 @@ PCB* deserializar_pcb_de_buffer(t_buffer* buffer) {
     desplazamiento += sizeof(int32_t);
 
     memcpy(&pcb->pc, buffer->stream + desplazamiento, sizeof(uint16_t));
-
+    //pcb->tabla_de_paginas = NULL;
+    sem_init(&pcb->sem_aging_query, 0, 0);
     return pcb;
 }
 

@@ -5,6 +5,7 @@
 
 char* nombre_error(uint8_t code) {
     switch (code) {
+        case WORKER_DESCONECTADO: return "Worker desconectado durante ejecucion";
         case FS_ERR_FILETAG_INEXISTENTE: return "File/Tag inexistente";
         case FS_ERR_FILETAG_PREEXISTE: return "File/Tag preexistente";
         case FS_ERR_ESPACIO_INSUFICIENTE: return "Espacio insuficiente";

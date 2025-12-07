@@ -22,7 +22,7 @@ extern t_log* logger;
 extern char* PUNTO_MONTAJE;
 extern uint32_t BLOCK_SIZE;
 //t_bitarray* bitmap; 
-#define PHYSICAL_PATH "/home/utnso/storage/physical_blocks"
+#define PHYSICAL_PATH "/home/claudio/storage/physical_blocks"
 
 // Crear un nuevo File:Tag
 void crear_file_tag(char* file, char* tag, uint32_t query_id) {
@@ -64,7 +64,7 @@ void crear_file_tag(char* file, char* tag, uint32_t query_id) {
 char* leer_bloque_logico(const char* file, const char* tag, int nro_bloque_logico, t_log* logger) {
 
     char metadata_path[512];
-    sprintf(metadata_path, "/home/utnso/storage/files/%s/%s/metadata.config", file, tag);
+    sprintf(metadata_path, "/home/claudio/storage/files/%s/%s/metadata.config", file, tag);
 
     t_config* meta = config_create(metadata_path);
     if (!meta) {

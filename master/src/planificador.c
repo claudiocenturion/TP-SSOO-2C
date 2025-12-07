@@ -25,9 +25,22 @@ extern sem_t sem_aging;
 extern t_list* cola_ready_aging;
 extern pthread_mutex_t mutex_query;
 extern pthread_mutex_t mutex_worker;
+extern pthread_mutex_t mutex_cola_ready;
 extern t_list* lista_workers;
 extern char* ALGORITMO_PLANIFICACION;
 extern t_list* lista_querys;
+
+
+PCB* buscar_query_por_query_id(uint8_t query_id){
+    for (int i = 0; i < list_size(lista_querys); i++){
+        PCB* query_aux = (PCB*)list_get(lista_querys, i);
+        if (query_aux->id == query_id){
+            return query_aux;
+        }
+    }
+    return NULL;
+}
+
 static bool estalibre(void* elem){
     worker* seleccionable = (worker*) elem;
     return seleccionable->libre;
@@ -82,7 +95,9 @@ worker* seleccionar_worker(t_list* lista_workers, uint8_t prioridad_query, char*
 
 void log_estado_workers(t_list* lista_workers, t_log* logger) {
     for (int i = 0; i < list_size(lista_workers); i++) {
+        pthread_mutex_lock(&mutex_worker);
         worker* w = list_get(lista_workers, i);
+        pthread_mutex_unlock(&mutex_worker);
         log_info(logger, "Worker id=%d libre=%d prioridad=%u fd=%d",
                  w->id, w->libre ? 1 : 0, (unsigned)w->prioridad, w->cpu_fd);
     }
@@ -97,33 +112,49 @@ void interrumpir_error(worker* worker_prueba){
     send(worker_prueba->cpu_fd,&(desalojo_error), sizeof(int32_t), 0);
 }
 
-void* aplicar_aging(void* arg){
-    argumentos_hilo_aging *args = (argumentos_hilo_aging*) arg;
-    PCB* query = args->query;
+void* aplicar_aging(void* arg) {
+    argumentos_hilo_aging* args = (argumentos_hilo_aging*)arg;
+    int query_id = args->query_id;
     t_log* logger = args->logger;
-    printf("CREANDO HILO AGING\n");
-    while(1){
-        usleep(atoi(TIEMPO_AGING)*1000);
-        //sem_wait(&sem_aging);
-        if(query->estado == READY && query->prioridad > 0){
-            int prioridad_anterior = query->prioridad;
-            //query->tiempo_esperando++;
+    free(args);
+
+    int periodo = atoi(TIEMPO_AGING) * 1000;
+
+    while (1) {
+        // PRIMERO esperamos si está en EXEC
+        PCB* query = buscar_query_por_query_id(query_id);
+        if (query == NULL){
+            break;
+        }
+        if (query->estado == EXEC) {
+            sem_wait(&query->sem_aging_query);
+        }
+
+        // Si terminó, salimos
+        if (query->estado == EXIT) {
+            break;
+        }
+
+        // AHORA sí aplicamos aging solo si está en READY
+        if (query->estado == READY && query->prioridad > 0) {
+            int vieja = query->prioridad;
             query->prioridad--;
-            log_info(logger, "# Query <%d> Cambio de prioridad: <%d> - <%d>", query->id, prioridad_anterior, query->prioridad);
-            //printf("Tiempo de espera: %d\n", query->tiempo_esperando);
+            log_info(logger, "# Query <%d> Cambio de prioridad: <%d> - <%d>", query->id, vieja, query->prioridad);
             sem_post(&sem_replanificar);
         }
-        else{
-           
+
+        // Dormimos solo si sigue en READY
+        if (query->estado == READY) {
+            usleep(periodo);
         }
-        //else{break;}
+        // Si ya está en EXEC, no duerme → vuelve al principio y se bloquea en sem_wait
     }
     return NULL;
 }
 
-void query_aging(PCB* query, t_log* logger){
+void query_aging(int query_id, t_log* logger){
     argumentos_hilo_aging *args = malloc(sizeof(argumentos_hilo_aging));
-    args->query = query;
+    args->query_id = query_id;
     args->logger = logger;
 
     pthread_t hilo_aging;
@@ -143,39 +174,28 @@ void* pop(t_list* pila) {
     return elemento;
 }
 
-PCB* buscar_query_por_query_id(uint8_t query_id){
-    for (int i = 0; i < list_size(lista_querys); i++){
-        PCB* query_aux = (PCB*)list_get(lista_querys, i);
-        if (query_aux->id == query_id){
-            return query_aux;
-        }
-    }
-    return NULL;
-}
 
-// Función que corre en un hilo dedicado a replanificar queries desalojadas
 void* hilo_replanificador(void* args_ptr) {
     t_log* logger = (t_log*) args_ptr;
 
     while (1) {
         sem_wait(&sem_replanificar);  // Espero que haya algo para replanificar
-        pthread_mutex_lock(&mutex_query);
+        pthread_mutex_lock(&mutex_cola_ready);
         list_sort(cola_ready_aging, ordenar_queries_por_prioridad_descendente);
+        pthread_mutex_unlock(&mutex_cola_ready);
         if (!list_is_empty(cola_ready_aging)) {
+            pthread_mutex_lock(&mutex_cola_ready);
             PCB* query_a_replanificar = (PCB*)pop(cola_ready_aging); // saco la primera
-            pthread_mutex_unlock(&mutex_query);
-            log_info(logger, "Replanificando Query %d con prioridad %d", query_a_replanificar->id, query_a_replanificar->prioridad);
-
-            // Buscar worker libre
-            log_info(logger, "Lista de workers: %d", list_size(lista_workers));
+            pthread_mutex_unlock(&mutex_cola_ready);
+            //log_info(logger, "Replanificando Query %d con prioridad %d", query_a_replanificar->id, query_a_replanificar->prioridad);
+            pthread_mutex_lock(&mutex_worker);
             worker* w = seleccionar_worker(lista_workers, query_a_replanificar->prioridad, ALGORITMO_PLANIFICACION);
-            printf("DEBUG 4\n");
-            log_info(logger, "Worker seleccionado: %p", w);
+            pthread_mutex_unlock(&mutex_worker);
+           /// log_info(logger, "Worker seleccionado: %p", w);
             if(w == NULL && list_is_empty(lista_workers)){
                 log_info(logger, "No hay workers libres");
                 break;
             }
-            log_info(logger, "Worker seleccionado: %p", w);
             if (w != NULL && w->libre) {
                 pthread_mutex_lock(&mutex_query);
                 query_a_replanificar->estado = EXEC;
@@ -183,37 +203,30 @@ void* hilo_replanificador(void* args_ptr) {
                 w->libre = false;
                 w->query_id = query_a_replanificar->id;
                 pthread_mutex_unlock(&mutex_query);
-
-                log_info(logger, "Se envía la Query <%d> (<%d>) al Worker <%d>", query_a_replanificar->id, query_a_replanificar->prioridad, w->id);
+                log_info(logger, "## Se envía la Query <%d> (<%d>) al Worker <%d>", query_a_replanificar->id, query_a_replanificar->prioridad, w->id);
                 enviar_pcb(w->cpu_fd, query_a_replanificar, 1);
             } else if (w != NULL && w->libre == false) {
-                log_info(logger, COLOR_ROJO "Se desaloja la Query %d con prioridad %d del Worker %p" COLOR_RESET, query_a_replanificar->id, query_a_replanificar->prioridad, w);
                 PCB* query_a_desalojar = buscar_query_por_query_id(w->query_id);
+                query_a_desalojar->estado = READY;
                 interrumpir(w);
-                log_info(logger, "Se desaloja la Query <%d> (<%d>) del Worker <%d> - Motivo: <PRIORIDAD>", query_a_desalojar->id, query_a_desalojar->prioridad, w->id);
-                
-                log_warning(logger,"SALE de la cola de READY");
-        
-                    w->libre = false;
-                    w->prioridad = query_a_replanificar->prioridad;
-                    w->query_id = query_a_replanificar->id;
-                    query_a_replanificar->estado=EXEC;
-                log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",w->id,w->cpu_fd);
-                
+                log_info(logger, "## Se desaloja la Query <%d> (<%d>) del Worker <%d> - Motivo: <PRIORIDAD>", query_a_desalojar->id, query_a_desalojar->prioridad, w->id);
+                w->libre = false;
+                w->prioridad = query_a_replanificar->prioridad;
+                w->query_id = query_a_replanificar->id;
+                query_a_replanificar->estado=EXEC;
+                //log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",w->id,w->cpu_fd);
                 uint32_t cancelar_query = 1;
                 enviar_pcb(w->cpu_fd, query_a_replanificar, cancelar_query);
-                log_info(logger, "Se envía la Query <%d> al Worker <%d>", query_a_replanificar->id, w->id);
+                log_info(logger, "## Se envía la Query <%d> al Worker <%d>", query_a_replanificar->id, w->id);
             }
             else if (w == NULL) {
-                // Si no hay worker libre, vuelve a la cola de desalojadas
-                pthread_mutex_lock(&mutex_query);
+                pthread_mutex_lock(&mutex_cola_ready);
                 list_add_in_index(cola_ready_aging, 0, query_a_replanificar);
-                pthread_mutex_unlock(&mutex_query);
+                pthread_mutex_unlock(&mutex_cola_ready);
             }
             
         }
-        pthread_mutex_unlock(&mutex_query);
-       //sem_post(&sem_aging); 
+        pthread_mutex_unlock(&mutex_query); 
     }
     return NULL;
 }

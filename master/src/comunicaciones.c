@@ -18,6 +18,7 @@ t_list *cola_ready_aging;
 pthread_mutex_t mutex_query = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_worker = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_query_id = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_cola_ready = PTHREAD_MUTEX_INITIALIZER;
 
 sem_t sem_replanificar;
 sem_t sem_aging;
@@ -51,7 +52,6 @@ int hacer_handshake(int socket_cliente, t_log *logger){
         return -1;
     }
     send(socket_cliente, &resultOk, sizeof(int32_t), 0);
-
     return handshake;
 }
 void enviar_error_a_query_control(uint8_t query_id, uint8_t error_code, t_log *logger){
@@ -67,20 +67,12 @@ void enviar_error_a_query_control(uint8_t query_id, uint8_t error_code, t_log *l
 
     q->estado = EXIT;
 }
-void error_query(uint8_t query_id, t_log *logger){
-    for (int i = 0; i < list_size(lista_querys); i++){
-        PCB *query_aux = (PCB *)list_get(lista_querys, i);
-        if (query_aux->id == query_id){
-            uint32_t cod_op_finish = 100;
-            send(query_aux->fd_query, &cod_op_finish, sizeof(uint32_t), 0);
-            break;
-        }
-    }
-}
 
 worker *buscar_worker_por_query_id(uint8_t query_id, t_log *logger){
     for (int i = 0; i < list_size(lista_workers); i++){
+        pthread_mutex_lock(&mutex_worker);
         worker *worker_aux = (worker *)list_get(lista_workers, i);
+        pthread_mutex_unlock(&mutex_worker);
         if (worker_aux->query_id == query_id){
             return worker_aux;
         }
@@ -93,48 +85,90 @@ PCB *buscar_query_por_id(uint8_t query_id, t_log *logger){
         return NULL;
     }
     for (int i = 0; i < list_size(lista_querys); i++){
+        pthread_mutex_lock(&mutex_query);
         PCB *query_aux = (PCB *)list_get(lista_querys, i);
+        pthread_mutex_unlock(&mutex_query);
         if (query_aux->id == query_id){
             return query_aux;
         }
     }
     return NULL;
 }
+void eliminar_query_de_cola_ready(uint8_t query_id){
+    for (int i = 0; i < list_size(cola_ready_aging); i++){
+        pthread_mutex_lock(&mutex_cola_ready);
+        PCB *query_aux = (PCB *)list_get(cola_ready_aging, i);
+        pthread_mutex_unlock(&mutex_cola_ready);
+        if (query_aux->id == query_id){
+            list_remove(cola_ready_aging, i);
+        }
+    }
+}
+
+worker* buscar_worker_por_fd(int cliente_fd){
+    for (int i = 0; i < list_size(lista_workers); i++){
+        pthread_mutex_lock(&mutex_worker);
+        worker *worker_aux = (worker *)list_get(lista_workers, i);
+        pthread_mutex_unlock(&mutex_worker);
+        if (worker_aux->cpu_fd == cliente_fd){
+            return worker_aux;
+        }
+    }
+    return NULL;
+}
+
+PCB* buscar_query_por_fd(int cliente_fd){
+    for (int i = 0; i < list_size(lista_querys); i++){
+        pthread_mutex_lock(&mutex_query);
+        PCB *query_aux = (PCB *)list_get(lista_querys, i);
+        pthread_mutex_unlock(&mutex_query);
+        if (query_aux->fd_query == cliente_fd){
+            return query_aux;
+        }
+    }
+    return NULL;
+}
+
 void desconectar_modulo(int handshake, int cliente_fd, t_log *logger){
     if (handshake == WORKER){
         // Eliminar fd de lista_workers si corresponde
-        for (int i = 0; i < list_size(lista_workers); i++){
-            worker *worker_aux = (worker *)list_get(lista_workers, i);
-            if (worker_aux->cpu_fd == cliente_fd){
-                error_query(worker_aux->query_id, logger);
-                log_info(logger, "Se terminó la Query <%d> en el Worker <%d>", worker_aux->query_id, worker_aux->id);
-                worker *eliminado = list_remove(lista_workers, i);
-                log_info(logger, "Se desconecta el Worker <%d> - Se finaliza la Query <QUERY_ID> - Cantidad total de Workers: %d", worker_aux->id, list_size(lista_workers));
-                free(eliminado);
-                break;
-            }
-        }
+        worker* worker_desconectado = buscar_worker_por_fd(cliente_fd);
+        enviar_error_a_query_control(worker_desconectado->query_id, WORKER_DESCONECTADO, logger);
+        log_info(logger, "Se terminó la Query <%d> en el Worker <%d>", worker_desconectado->query_id, worker_desconectado->id);
+        pthread_mutex_lock(&mutex_worker);
+        list_remove_element(lista_workers, worker_desconectado);
+        pthread_mutex_unlock(&mutex_worker);
+        log_info(logger, "Se desconecta el Worker <%d> - Se finaliza la Query <QUERY_ID> - Cantidad total de Workers: %d", worker_desconectado->id, list_size(lista_workers));
+        free(worker_desconectado);
     }
     else if (handshake == QUERY){
-        for (int i = 0; i < list_size(lista_querys); i++){
-            PCB *query_aux = (PCB *)list_get(lista_querys, i);
-
-            if (query_aux->fd_query == cliente_fd){
-                if (query_aux->estado == EXEC){
-                    worker *worker_aux = buscar_worker_por_query_id(query_aux->id, logger);
-                    if (worker_aux == NULL){
-                        log_error(logger, "El worker se desconecto antes de que la query terminara");
-                        break;
-                    }
-                    interrumpir(worker_aux);
-                    worker_aux->libre = true;
-                    worker_aux->query_id = 0;
-                }
-                list_remove(lista_querys, i); // sacar de lista_querys
-                log_info(logger, "Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>.", query_aux->id, query_aux->prioridad, list_size(lista_querys));
-                break;
+        PCB* query_desconectada = buscar_query_por_fd(cliente_fd);
+        if (query_desconectada->estado == EXEC){
+            worker *worker_ejecutando = buscar_worker_por_query_id(query_desconectada->id, logger);
+            if (worker_ejecutando == NULL){
+                log_error(logger, "El worker se desconecto antes de que la query terminara");
+                return;
             }
+            interrumpir(worker_ejecutando);
+            worker_ejecutando->libre = true;
+            worker_ejecutando->query_id = 0;
+            worker_ejecutando->prioridad = UINT8_MAX;
+            query_desconectada->estado = EXIT;
+            eliminar_query_de_cola_ready(query_desconectada->id);
+            sem_post(&sem_replanificar);
         }
+        else if(query_desconectada->estado == READY){
+                query_desconectada->estado = EXIT;
+                eliminar_query_de_cola_ready(query_desconectada->id);
+                sem_post(&sem_replanificar);
+                return;
+        }
+        pthread_mutex_lock(&mutex_query);
+        list_remove_element(lista_querys, query_desconectada);
+        pthread_mutex_unlock(&mutex_query);
+                //hacer free del PCB
+        log_info(logger, "Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>.", query_desconectada->id, query_desconectada->prioridad, list_size(lista_querys));
+        return;
     }
     close(cliente_fd);
 }
@@ -186,11 +220,14 @@ void *atender_cliente(void *args_ptr){
             log_info(logger, "Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%d> - Id asignado: <%d>. Nivel multiprocesamiento <%d>", path, prioridad, query->id, list_size(lista_querys));
             pthread_mutex_lock(&mutex_query);
             list_add(lista_querys, query); 
-            push(cola_ready_aging, query);
             pthread_mutex_unlock(&mutex_query);
+            pthread_mutex_lock(&mutex_cola_ready);
+            push(cola_ready_aging, query);
+            pthread_mutex_unlock(&mutex_cola_ready);
+            
             if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0 && atoi(TIEMPO_AGING) != 0){
                 sem_post(&sem_replanificar);
-                query_aging(query, logger);
+                query_aging(query->id, logger);
             }else{
                 sem_post(&sem_replanificar);
             }
@@ -211,66 +248,32 @@ void *atender_cliente(void *args_ptr){
             list_add(lista_workers, worker_nuevo);
             pthread_mutex_unlock(&mutex_worker);
             log_info(logger, "Se conecta el Worker %d - Cantidad total de Workers: %d", worker_nuevo->id, list_size(lista_workers));
-            sem_post(&sem_replanificar); // sacar?
-
+            if(list_size(lista_querys) > 0){
+                sem_post(&sem_replanificar);
+            }
             list_destroy_and_destroy_elements(lista, free);
-
             break;
 
         case QUERY_FINISH:
-            log_warning(logger, "SE FINALIZO LA QUERY");
             uint8_t query_id_finalizada = 0;
-            recv(*cliente_fd, &query_id_finalizada, sizeof(uint8_t), 0);
-            log_info(logger, "Query %d finalizada", query_id_finalizada);
-            for (int i = 0; i < list_size(lista_querys); i++)
-            {
-                PCB *query_aux = (PCB *)list_get(lista_querys, i);
-                if (query_aux->id == query_id_finalizada)
-                {
-                    query_aux->estado = EXIT;
-                    log_info(logger, "Query %d finalizada", query_aux->id);
-                    uint32_t cod_op_finish = 25;
-                    send(query_aux->fd_query, &cod_op_finish, sizeof(uint32_t), 0);
-                    // list_remove(lista_querys, i);
-                    break;
-                }
-            }
-            // buscar worker que finalizo la query
-            worker *worker_terminado = NULL;
-            for (int i = 0; i < list_size(lista_workers); i++){
-                worker *worker_aux = (worker *)list_get(lista_workers, i);
-                if (worker_aux->cpu_fd == *cliente_fd){ // usamos el fd del cliente que envió QUERY_FINISH
-                    worker_terminado = worker_aux;
-                    break;
-                }
-            }
+            recv(*cliente_fd, &query_id_finalizada, sizeof(uint8_t), MSG_WAITALL);
+            PCB* query_terminada = buscar_query_por_id(query_id_finalizada, logger);
+            query_terminada->estado = EXIT;
+            int cod_op_finish = 25;
+            send(query_terminada->fd_query, &cod_op_finish, sizeof(uint32_t), 0);
+
+            worker *worker_terminado = buscar_worker_por_fd(*cliente_fd);
             if (worker_terminado == NULL){
                 log_error(logger, "No se encontró el worker que termino la query (fd=%d)", *cliente_fd);
                 break;
             }
-            // marcar worker como libre
             worker_terminado->libre = true;
+            worker_terminado->query_id = 0;
+            worker_terminado->prioridad = UINT8_MAX; 
 
-            // sacar query de cola de ready
-            if (!queue_is_empty(cola_ready)){
-                pthread_mutex_lock(&mutex_query);
-                PCB *query_next = (PCB *)queue_pop(cola_ready);
-                pthread_mutex_unlock(&mutex_query);
-                log_info(logger, "Asignando Query %d desde READY al Worker %d",
-                         query_next->id, worker_terminado->id);
-
-                query_next->estado = EXEC;
-                worker_terminado->libre = false;
-                worker_terminado->prioridad = UINT8_MAX; //pone nro maximo de uint8_t;
-
-                uint32_t path_len = query_next->path_length;
-                enviar_pcb(worker_terminado->cpu_fd, query_next, query_path);
-
-                log_info(logger, "Se envia la Query <%d> al Worker <%d>", query_next->id, worker_terminado->id);
-            }
-            else{
-                log_info(logger, "No hay queries en READY para asignar al Worker %d", worker_terminado->id);
-            }
+            log_info(logger, "# Se terminó la Query <%d> en el Worker <%d>", query_id_finalizada, worker_terminado->id);
+            //destruir_pcb(query_terminada);
+            
             sem_post(&sem_replanificar);
 
             break;
@@ -280,53 +283,27 @@ void *atender_cliente(void *args_ptr){
                 log_error(logger, "Error al recibir query desalojada");
                 break;
             }
-            query_desalojada->estado = READY;
             if (buscar_query_por_id(query_desalojada->id, logger) == NULL){
                 log_info(logger, "Query %d fue removida de la lista de querys", query_desalojada->id);
                 sem_post(&sem_replanificar);
                 break;
             }
-            worker *worker_desalojado = NULL;
-            for (int i = 0; i < list_size(lista_workers); i++){
-                worker *worker_aux = (worker *)list_get(lista_workers, i);
-                if (worker_aux->cpu_fd == *cliente_fd){ // usamos el fd del cliente que envió QUERY_FINISH
-                    worker_desalojado = worker_aux;
-                    break;
-                }
-            }
-            if (worker_desalojado == NULL){
-                log_error(logger, "No se encontró el worker que termino la query (fd=%d)", *cliente_fd);
+
+            PCB* query_original = buscar_query_por_id(query_desalojada->id, logger);
+            if (query_original == NULL){
+                log_error(logger, "No se encontró la query %d", query_desalojada->id);
                 break;
             }
-            // marcar worker como libre
-            worker_desalojado->libre = true;
-            worker_desalojado->query_id = 0;
-            worker_desalojado->prioridad = UINT8_MAX; //pone nro maximo de uint8_t;
-
-            log_info(logger, COLOR_AMARILLO "Lista de querys:" COLOR_RESET);
-            
-            log_info(logger, COLOR_AMARILLO "Tamaño de la lista de querys: %d" COLOR_RESET, list_size(lista_querys));
-            for (int i = 0; i < list_size(lista_querys); i++){
-                PCB *query_aux = (PCB *)list_get(lista_querys, i);
-                if (query_aux->id == query_desalojada->id){
-                    query_aux->estado = READY;
-                    query_aux->pc = query_desalojada->pc;
-                    query_aux->prioridad = query_desalojada->prioridad;
-                    pthread_mutex_lock(&mutex_query);
-                    push(cola_ready_aging, query_aux);
-                    pthread_mutex_unlock(&mutex_query);
-                    log_info(logger, "Se desaloja la Query <%d> (<%d>) del Worker <%d> - Motivo: <PRIORIDAD>", query_aux->id, query_aux->prioridad, worker_desalojado->id);
-                    
-                    //log_info(logger, COLOR_VERDE "Query %d desalojada con estado %d" COLOR_RESET, query_aux->id, query_aux->estado);
-                    break;
-                }
-            }
-            sem_post(&sem_replanificar);
-            
-            //send(query_desalojada->fd_query, &query_desalojada->id, sizeof(uint8_t), 0);
-            log_info(logger, "Query %d desalojada y agregada a la cola de READY", query_desalojada->id);
-
+            query_original->estado = READY;
+            query_original->pc = query_desalojada->pc;
+            query_original->prioridad = query_desalojada->prioridad;
+            sem_post(&query_original->sem_aging_query);
+            pthread_mutex_lock(&mutex_query);
+            push(cola_ready_aging, query_original);
+            pthread_mutex_unlock(&mutex_query);
+            destruir_pcb(query_desalojada);
             break;
+            
         case QUERY_READ:
             lista = recibir_paquete(*cliente_fd);
             if (lista == NULL){
@@ -338,35 +315,20 @@ void *atender_cliente(void *args_ptr){
             char *file = list_get(lista, 2);
             char *tag = list_get(lista, 3);
             //log_info(logger, "Contenido leido: %s", contenido);
-            
-            worker *worker_read = NULL;
-            for (int i = 0; i < list_size(lista_workers); i++){
-                worker *worker_aux = (worker *)list_get(lista_workers, i);
-                if (worker_aux->cpu_fd == *cliente_fd){ // usamos el fd del cliente que envió QUERY_FINISH
-                    worker_read = worker_aux;
-                    break;
-                }
-            }
-            
-            for (int i = 0; i < list_size(lista_querys); i++){
-                PCB *query_aux = (PCB *)list_get(lista_querys, i);
-                if (query_aux->id == query_id){
-                    op_code cod_op = 0;
-                    t_paquete *paquete = crear_paquete(cod_op);
-                    agregar_a_paquete(paquete, contenido, strlen(contenido) + 1);
-                    agregar_a_paquete(paquete, file, strlen(file) + 1);
-                    agregar_a_paquete(paquete, tag, strlen(tag) + 1);
-                    enviar_paquete(paquete, query_aux->fd_query);
-                    eliminar_paquete(paquete);
-                    free(contenido);
-                    free(file);
-                    free(tag);
-                    log_info(logger, "## Se envía un mensaje de lectura de la Query <%d> en el Worker <%d> al Query Control", query_aux->id, worker_read->id);
-                    break;
-                }
-            }
-            list_destroy(lista);
+            worker *worker_read = buscar_worker_por_fd(*cliente_fd);
+
+            PCB* query_read = buscar_query_por_id(query_id, logger);
+                op_code cod_op = 0;
+                t_paquete *paquete = crear_paquete(cod_op);
+                agregar_a_paquete(paquete, contenido, strlen(contenido) + 1);
+                agregar_a_paquete(paquete, file, strlen(file) + 1);
+                agregar_a_paquete(paquete, tag, strlen(tag) + 1);
+                enviar_paquete(paquete, query_read->fd_query);
+                eliminar_paquete(paquete);
+                log_info(logger, "## Se envía un mensaje de lectura de la Query <%d> en el Worker <%d> al Query Control", query_read->id, worker_read->id);
+                list_destroy_and_destroy_elements(lista, free);
             break;
+            
         case WORKER_FS_ERROR:
             lista = recibir_paquete(*cliente_fd);
             if (!lista){
