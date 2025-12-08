@@ -138,7 +138,7 @@ void desconectar_modulo(int handshake, int cliente_fd, t_log *logger){
         pthread_mutex_lock(&mutex_worker);
         list_remove_element(lista_workers, worker_desconectado);
         pthread_mutex_unlock(&mutex_worker);
-        log_info(logger, "Se desconecta el Worker <%d> - Se finaliza la Query <QUERY_ID> - Cantidad total de Workers: %d", worker_desconectado->id, list_size(lista_workers));
+        log_info(logger, "Se desconecta el Worker <%d> - Se finaliza la Query <%d> - Cantidad total de Workers: %d", worker_desconectado->id, worker_desconectado->query_id, list_size(lista_workers));
         free(worker_desconectado);
     }
     else if (handshake == QUERY){
@@ -271,7 +271,7 @@ void *atender_cliente(void *args_ptr){
             worker_terminado->query_id = 0;
             worker_terminado->prioridad = UINT8_MAX; 
 
-            log_info(logger, "# Se terminó la Query <%d> en el Worker <%d>", query_id_finalizada, worker_terminado->id);
+            log_info(logger, "## Se terminó la Query <%d> en el Worker <%d>", query_id_finalizada, worker_terminado->id);
             //destruir_pcb(query_terminada);
             
             sem_post(&sem_replanificar);

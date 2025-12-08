@@ -30,9 +30,10 @@ t_pagina* buscar_pagina_por_nro_pagina(t_list* tabla_de_paginas, int nro_pagina)
             return pagina;
         }
     }
+    return NULL;
 }
 
-bool compare_paginas(const void* a, const void* b){ // tiene q ser un BOOL, para list_add_sorted
+bool compare_paginas(void* a, void* b){ // tiene q ser un BOOL, para list_add_sorted
     return ((t_pagina*)a)->nro_pagina > ((t_pagina*)b)->nro_pagina;
 }
 
@@ -49,11 +50,6 @@ void inicializar_lru(void) {
     lista_lru = list_create();
 }
 
-
-
-static bool marco_es(t_entrada_lru* e, int nro_marco) {
-    return e->nro_marco == nro_marco;
-}
 
 void actualizar_lru(int nro_marco, char* file, char* tag, int nro_pagina) {
     if (!lista_lru) inicializar_lru();
@@ -378,7 +374,7 @@ void pedir_pagina_al_storage(int conexion_storage, char* file, char* tag, int nr
     eliminar_paquete(paquete);
 }
 
-int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido, char* file, char* tag) {
+int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica, char* contenido, char* file, char* tag, uint16_t query_id) {
     int tamanio_contenido = strlen(contenido);
     int nro_pagina = obtener_nro_pagina(direccion_logica, TAM_BLOCK);
     int desplazamiento = obtener_desplazamiento(direccion_logica, TAM_BLOCK);
@@ -400,17 +396,15 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
         
         if (pagina == NULL || pagina->presencia == false) {
             hubo_page_fault = true;
-            log_info(logger,COLOR_ROJO "Page fault en pagina %d — solicitando bloque al Storage" COLOR_RESET, nro_pagina);
+            log_info(logger,COLOR_ROJO "Query <%d>: - Memoria Miss - File: <%s> - Tag: <%s> - Pagina: <%d>" COLOR_RESET, query_id, file, tag, nro_pagina);
 
             pedir_pagina_al_storage(conexion_storage, file, tag, nro_pagina);
-            log_info(logger, "Pagina %d solicitada al Storage", nro_pagina);
-           
             char buffer_bloque[TAM_BLOCK];
             recv(conexion_storage, buffer_bloque, TAM_BLOCK, MSG_WAITALL);
             
             t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
             if (worker_chequear_rta_y_abort(fd_master, r, logger))
-                return NULL;
+                return 1;
                 
             log_info(logger, "Pagina %d recibida del Storage", nro_pagina);
             int marco_libre = buscar_marco_libre(memoria->bitarray_memoria, logger);
@@ -434,11 +428,8 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
             strcpy(tabla_de_marcos[marco_libre].tag, tag);
             tabla_de_marcos[marco_libre].modificado = true;
             tabla_de_marcos[marco_libre].uso = true;
-            printf(COLOR_VERDE "Marco %d: %s %s, Pagina %d\n" COLOR_RESET, marco_libre, tabla_de_marcos[marco_libre].file, tabla_de_marcos[marco_libre].tag, nro_pagina);
-            
+            log_info(logger, "Query <%d>: - Memoria Add - File: <%s> - Tag: <%s> - Pagina: <%d> - Marco: <%d>",query_id, file, tag, nro_pagina, marco_libre);
         }
-        log_info(logger, COLOR_VERDE "Escribiendo contenido en pagina %d" COLOR_RESET, nro_pagina);
-        // Escribir contenido
         void* destino = memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK + desplazamiento;
         usleep(RETARDO_MEMORIA * 1000);
         memcpy(destino, ptr, bytes_disponibles);
@@ -459,9 +450,6 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
         ptr += bytes_disponibles;
         nro_pagina++;
         desplazamiento = 0;
-        log_info(logger, "Bit modificado del marco %d: %d", pagina->nro_marco, tabla_de_marcos[pagina->nro_marco].modificado);
-        log_info(logger, "Bit uso del marco %d: %d", pagina->nro_marco, tabla_de_marcos[pagina->nro_marco].uso);
-        log_info(logger, "Nro pagina del marco %d: %d", pagina->nro_marco, tabla_de_marcos[pagina->nro_marco].nro_pagina);
     }
     return 0;
 }
@@ -475,7 +463,8 @@ char* leer_de_memoria(
     uint32_t direccion_logica,
     uint32_t cantidad,
     char* file,
-    char* tag) {
+    char* tag,
+    uint16_t query_id) {
     char* resultado = malloc(cantidad + 1);
     char* write_ptr = resultado;
 
@@ -562,9 +551,7 @@ char* leer_de_memoria(
         write_ptr += bytes_disponibles;
         nro_pagina++;
         desplazamiento = 0;
-        log_info(logger, "Bit modificado del marco %d: %d", pagina->nro_marco, tabla_de_marcos[pagina->nro_marco].modificado);
-        log_info(logger, "Bit uso del marco %d: %d", pagina->nro_marco, tabla_de_marcos[pagina->nro_marco].uso);
-        log_info(logger, "Nro pagina del marco %d: %d", pagina->nro_marco, tabla_de_marcos[pagina->nro_marco].nro_pagina);
+        log_info(logger, "Query <%d>: - Memoria Add - File: <%s> - Tag: <%s> - Pagina: <%d> - Marco: <%d>",query_id, file, tag, nro_pagina, pagina->nro_marco);
     }
 
     resultado[cantidad] = '\0';
