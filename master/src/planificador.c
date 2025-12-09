@@ -49,7 +49,7 @@ static bool estalibre(void* elem){
 static bool ordenar_queries_por_prioridad_descendente(void *query1, void* query2) {
     PCB* q1 = (PCB*) query1;
     PCB* q2 = (PCB*) query2;
-    return q1->prioridad >= q2->prioridad; 
+    return q1->prioridad > q2->prioridad; 
 }
 
 static bool ordenado_por_prioridad_descendente(void *worker1, void* worker2) {
