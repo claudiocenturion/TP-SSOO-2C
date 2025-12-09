@@ -103,8 +103,6 @@ int algoritmo_clock(t_log* logger) {
         int vueltas = 0;
         while (vueltas < CANT_MARCOS) {
             int marco = puntero_clock;
-            log_info(logger, "El puntero clock esta en el marco %d", marco);
-            log_info(logger, "El marco %d esta modificado: %d", marco, tabla_de_marcos[marco].modificado);
             if (!tabla_de_marcos[marco].uso && !tabla_de_marcos[marco].modificado) {
                 avanzar_puntero_clock();
                 return marco;
@@ -112,12 +110,9 @@ int algoritmo_clock(t_log* logger) {
             avanzar_puntero_clock();
             vueltas++;
         }
-        log_info(logger, "Vueltas hechas: %d", vueltas);
         vueltas = 0;
         while (vueltas < CANT_MARCOS) {
             int marco = puntero_clock;
-            log_info(logger, "El puntero clock esta en el marco %d", marco);
-            log_info(logger, "El marco %d esta modificado: %d", marco, tabla_de_marcos[marco].modificado);
             if (!tabla_de_marcos[marco].uso && tabla_de_marcos[marco].modificado) {
                 avanzar_puntero_clock();
                 return marco;
@@ -132,7 +127,7 @@ int algoritmo_clock(t_log* logger) {
     return -1;
 }
 
-int reemplazo_clock(t_log* logger, int conexion_storage){
+int reemplazo_clock(t_log* logger, int conexion_storage, uint16_t query_id, char* file, char* tag, int nro_pagina){
     int marco_libre = algoritmo_clock(logger);
     t_marco* victima = &tabla_de_marcos[marco_libre];
 
@@ -149,7 +144,7 @@ int reemplazo_clock(t_log* logger, int conexion_storage){
         return -1;
     }
     t_pagina* pagina_a_limpiar = buscar_pagina_por_nro_pagina(tabla_a_limpiar->tabla_de_paginas, nro_pagina_a_limpiar);
-    log_info(logger, "DEBUG LIST GET PAGINA A LIMPIAR: %d", pagina_a_limpiar->nro_pagina);
+    //log_info(logger, "DEBUG LIST GET PAGINA A LIMPIAR: %d", pagina_a_limpiar->nro_pagina);
     if(pagina_a_limpiar == NULL){
         log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina_a_limpiar);
         pagina_a_limpiar = malloc(sizeof(t_pagina));
@@ -167,9 +162,12 @@ int reemplazo_clock(t_log* logger, int conexion_storage){
     pagina_a_limpiar->modificado = false;
 
     enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre, logger);
+    log_info(logger,"“Query <%d>: Se libera el Marco: <%d> perteneciente al - File: <%s> - Tag: <%s>”", query_id, marco_libre, file_a_limpiar, tag_a_limpiar);
     log_info(logger, "Pagina %d limpiada de la tabla de paginas", nro_pagina_a_limpiar);
 
     log_info(logger, "Limpiando marco %d: %s %s, Pagina %d", marco_libre, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar);
+    log_info(logger, "Query <%d>: Se reemplaza la página <%s:%s>/<%d> por la <%s:%s>/<%d>", query_id, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, file, tag, nro_pagina);
+    log_info(logger, "Query <%d>: Se asigna el Marco: <%d> a la Página: <%d> perteneciente al - File: <%s> - Tag: <%s>", query_id, marco_libre, nro_pagina, file, tag);
     free(victima->file);
     free(victima->tag);
     victima->file = NULL;
@@ -180,11 +178,11 @@ int reemplazo_clock(t_log* logger, int conexion_storage){
     log_info(logger, "El Marco %d limpiado quedo con file: %s y tag: %s", marco_libre, victima->file, victima->tag);
 
     bitarray_clean_bit(memoria->bitarray_memoria, marco_libre);
-
+    
     return marco_libre;
 }
 
-int reemplazo_lru(int conexion_storage, t_log* logger) {
+int reemplazo_lru(int conexion_storage, t_log* logger, uint16_t query_id, char* file, char* tag, int nro_pagina) {
     int marco_libre = algoritmo_lru(logger);
 
     t_marco* victima = &tabla_de_marcos[marco_libre];
@@ -211,7 +209,9 @@ int reemplazo_lru(int conexion_storage, t_log* logger) {
     pag->modificado = false;
 
     enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre, logger);
-    
+    log_info(logger,"“Query <%d>: Se libera el Marco: <%d> perteneciente al - File: <%s> - Tag: <%s>”", query_id, marco_libre, file_a_limpiar, tag_a_limpiar);
+    log_info(logger, "Query <%d>: Se reemplaza la página <%s:%s>/<%d> por la <%s:%s>/<%d>", query_id, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, file, tag, nro_pagina);
+    log_info(logger, "Query <%d>: Se asigna el Marco: <%d> a la Página: <%d> perteneciente al - File: <%s> - Tag: <%s>", query_id, marco_libre, nro_pagina, file, tag);
 
     free(victima->file);
     free(victima->tag);
@@ -222,15 +222,15 @@ int reemplazo_lru(int conexion_storage, t_log* logger) {
     victima->nro_pagina = -1;
 
     bitarray_clean_bit(memoria->bitarray_memoria, marco_libre);
-
+    
     return marco_libre;
 }
 
-int algoritmo_de_reemplazo(int conexion_storage, t_log* logger){
+int algoritmo_de_reemplazo(int conexion_storage, t_log* logger, uint16_t query_id, char* file, char* tag, int nro_pagina){
     if(strcmp(ALGORITMO_REEMPLAZO, "LRU") == 0){
-        return reemplazo_lru(conexion_storage, logger);
+        return reemplazo_lru(conexion_storage, logger, query_id, file, tag, nro_pagina);
     }else if(strcmp(ALGORITMO_REEMPLAZO, "CLOCK-M") == 0){
-        return reemplazo_clock(logger, conexion_storage);
+        return reemplazo_clock(logger, conexion_storage, query_id, file, tag, nro_pagina);
     }else{
         log_error(logger, "Algoritmo de reemplazo no válido");
         return -1;
@@ -249,10 +249,6 @@ t_memoria* inicializar_memoria(uint32_t TAM_MEMORIA, uint32_t BLOCK_SIZE, t_log*
     memoria->bitarray_memoria = bitarray_create_with_mode(bitarray_buffer, bytes_necesarios, LSB_FIRST);
 
     log_info(logger, "Memoria inicializada con %d marcos (%d bytes de bitmap)", CANT_MARCOS, bytes_necesarios);
-
-    for (int i = 0; i < CANT_MARCOS; i++) {
-        log_info(logger, "Marco %d: %d", i, bitarray_test_bit(memoria->bitarray_memoria, i));
-    }
 
     return memoria;
 }
@@ -386,13 +382,13 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
         int bytes_disponibles = TAM_BLOCK - desplazamiento;
         if (bytes_disponibles > bytes_restantes)
             bytes_disponibles = bytes_restantes;
-        log_info(logger, COLOR_AMARILLO "DEBUG: Nro de pagina: %d" COLOR_RESET, nro_pagina);
+        //log_info(logger, COLOR_AMARILLO "DEBUG: Nro de pagina: %d" COLOR_RESET, nro_pagina);
         t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
         if(pagina == NULL){
             log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina);
             return 1;
         }
-        log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d: %d" COLOR_RESET, nro_pagina, pagina->nro_marco);
+        //log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d: %d" COLOR_RESET, nro_pagina, pagina->nro_marco);
         
         if (pagina == NULL || pagina->presencia == false) {
             hubo_page_fault = true;
@@ -411,7 +407,7 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
             log_info(logger, "Marco libre: %d", marco_libre);
             
             if(marco_libre == -1){
-                marco_libre = algoritmo_de_reemplazo(conexion_storage, logger);
+                marco_libre = algoritmo_de_reemplazo(conexion_storage, logger, query_id, file, tag, nro_pagina);
             }
             
             tabla_de_marcos[marco_libre].nro_pagina = nro_pagina;
@@ -456,15 +452,7 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
 
 
 
-char* leer_de_memoria(
-    t_log* logger,
-    int conexion_storage,
-    t_list* tabla_de_paginas,
-    uint32_t direccion_logica,
-    uint32_t cantidad,
-    char* file,
-    char* tag,
-    uint16_t query_id) {
+char* leer_de_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica,uint32_t cantidad, char* file,char* tag,uint16_t query_id){
     char* resultado = malloc(cantidad + 1);
     char* write_ptr = resultado;
 
@@ -477,7 +465,7 @@ char* leer_de_memoria(
         if (bytes_disponibles > bytes_restantes)
             bytes_disponibles = bytes_restantes;
 
-        log_info(logger, COLOR_AMARILLO "DEBUG READ: Nro de pagina: %d" COLOR_RESET, nro_pagina);
+        //log_info(logger, COLOR_AMARILLO "DEBUG READ: Nro de pagina: %d" COLOR_RESET, nro_pagina);
         t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
         if(pagina == NULL){
             log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina);
@@ -511,7 +499,7 @@ char* leer_de_memoria(
             
             log_info(logger, "Marco libre (READ): %d", marco_libre);
             if(marco_libre == -1){
-                marco_libre = algoritmo_de_reemplazo(conexion_storage, logger);
+                marco_libre = algoritmo_de_reemplazo(conexion_storage, logger, query_id, file, tag, nro_pagina);
             }
             tabla_de_marcos[marco_libre].nro_pagina = nro_pagina;
             memcpy(memoria->memoria_interna + marco_libre * TAM_BLOCK, buffer_bloque, TAM_BLOCK);

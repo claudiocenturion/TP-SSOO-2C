@@ -49,10 +49,10 @@ static bool estalibre(void* elem){
 static bool ordenar_queries_por_prioridad_descendente(void *query1, void* query2) {
     PCB* q1 = (PCB*) query1;
     PCB* q2 = (PCB*) query2;
-    return q1->prioridad > q2->prioridad; 
+    return q1->prioridad >= q2->prioridad; 
 }
 
-static bool ordenado_por_prioridad_ascendente(void *worker1, void* worker2) {
+static bool ordenado_por_prioridad_descendente(void *worker1, void* worker2) {
     worker* w1 = (worker*) worker1;
     worker* w2 = (worker*) worker2;
     return w1->prioridad < w2->prioridad; // menor número = más prioridad
@@ -69,7 +69,7 @@ static worker* worker_con_menor_prioridad(t_list* lista_workers, uint8_t priorid
         return NULL;
     }
     t_list * lista_aux = list_duplicate(lista_workers);
-    list_sort(lista_aux, ordenado_por_prioridad_ascendente);
+    list_sort(lista_aux, ordenado_por_prioridad_descendente);
     worker* resultado = NULL;
     worker* menos_prioritario = list_get(lista_aux, list_size(lista_aux) - 1);
     // Si la query tiene mayor prioridad (número menor) que el menos prioritario, lo desaloja
@@ -118,10 +118,8 @@ void* aplicar_aging(void* arg) {
     t_log* logger = args->logger;
     free(args);
 
-    int periodo = atoi(TIEMPO_AGING) * 1000;
-
+    int retardo = atoi(TIEMPO_AGING) * 1000;
     while (1) {
-        // PRIMERO esperamos si está en EXEC
         PCB* query = buscar_query_por_query_id(query_id);
         if (query == NULL){
             break;
@@ -129,25 +127,19 @@ void* aplicar_aging(void* arg) {
         if (query->estado == EXEC) {
             sem_wait(&query->sem_aging_query);
         }
-
-        // Si terminó, salimos
         if (query->estado == EXIT) {
             break;
         }
 
-        // AHORA sí aplicamos aging solo si está en READY
         if (query->estado == READY && query->prioridad > 0) {
             int vieja = query->prioridad;
             query->prioridad--;
             log_info(logger, "# Query <%d> Cambio de prioridad: <%d> - <%d>", query->id, vieja, query->prioridad);
             sem_post(&sem_replanificar);
         }
-
-        // Dormimos solo si sigue en READY
         if (query->estado == READY) {
-            usleep(periodo);
+            usleep(retardo);
         }
-        // Si ya está en EXEC, no duerme → vuelve al principio y se bloquea en sem_wait
     }
     return NULL;
 }
@@ -180,18 +172,19 @@ void* hilo_replanificador(void* args_ptr) {
 
     while (1) {
         sem_wait(&sem_replanificar);  // Espero que haya algo para replanificar
-        pthread_mutex_lock(&mutex_cola_ready);
-        list_sort(cola_ready_aging, ordenar_queries_por_prioridad_descendente);
-        pthread_mutex_unlock(&mutex_cola_ready);
+        if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0){
+            pthread_mutex_lock(&mutex_cola_ready);
+            list_sort(cola_ready_aging, ordenar_queries_por_prioridad_descendente);
+            pthread_mutex_unlock(&mutex_cola_ready);
+        }
+        
         if (!list_is_empty(cola_ready_aging)) {
             pthread_mutex_lock(&mutex_cola_ready);
             PCB* query_a_replanificar = (PCB*)pop(cola_ready_aging); // saco la primera
             pthread_mutex_unlock(&mutex_cola_ready);
-            //log_info(logger, "Replanificando Query %d con prioridad %d", query_a_replanificar->id, query_a_replanificar->prioridad);
             pthread_mutex_lock(&mutex_worker);
             worker* w = seleccionar_worker(lista_workers, query_a_replanificar->prioridad, ALGORITMO_PLANIFICACION);
             pthread_mutex_unlock(&mutex_worker);
-           /// log_info(logger, "Worker seleccionado: %p", w);
             if(w == NULL && list_is_empty(lista_workers)){
                 log_info(logger, "No hay workers libres");
                 break;
@@ -214,7 +207,6 @@ void* hilo_replanificador(void* args_ptr) {
                 w->prioridad = query_a_replanificar->prioridad;
                 w->query_id = query_a_replanificar->id;
                 query_a_replanificar->estado=EXEC;
-                //log_info(logger,"El Worker seleccionado es el WORKER :%d con fd:%d",w->id,w->cpu_fd);
                 uint32_t cancelar_query = 1;
                 enviar_pcb(w->cpu_fd, query_a_replanificar, cancelar_query);
                 log_info(logger, "## Se envía la Query <%d> al Worker <%d>", query_a_replanificar->id, w->id);

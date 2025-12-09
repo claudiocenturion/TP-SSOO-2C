@@ -222,7 +222,6 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
         tabla_de_paginas->query_id = pcb->id;
         tabla_de_paginas->tabla_de_paginas = list_create();
         list_add(lista_de_tabla_de_paginas, tabla_de_paginas);
-        uint32_t op_create = 7;
         token->query_id = pcb->id;
         enviar_instruccion(conexion_storage, token, 7);
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
@@ -230,7 +229,6 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
             return;
     }
     else if (strcmp(token->instruccion, "TRUNCATE") == 0){
-        uint32_t op_create = 8;
         t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         llenar_tabla_de_paginas(tabla_aux->tabla_de_paginas, token->tamanio / TAM_BLOCK);
         token->query_id = pcb->id;
@@ -242,6 +240,12 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
     else if (strcmp(token->instruccion, "WRITE") == 0){
         t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
         int resultado =escribir_contenido_en_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->contenido, token->file, token->tag, pcb->id);
+        int nro_pagina = obtener_nro_pagina(atoi(token->direccion), TAM_BLOCK);
+        t_pagina *pagina = buscar_pagina(tabla_aux->tabla_de_paginas, nro_pagina);
+        int desplazamiento = obtener_desplazamiento(atoi(token->direccion), TAM_BLOCK);
+        int direccion_fisica = pagina->nro_marco * TAM_BLOCK + desplazamiento;
+        log_info(logger, COLOR_VERDE "Query <%d>: Acción: <ESCRIBIR> - Dirección Física: <%d> - Valor: <%s>" COLOR_RESET, pcb->id, direccion_fisica, token->contenido);
+        
         if(resultado == 1){
             token->query_id = pcb->id;
             worker_enviar_error_master(conexion_master, token->query_id, FS_ERR_FUERA_DE_LIMITE) ;
@@ -249,7 +253,6 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
         }
     }
     else if (strcmp(token->instruccion, "READ") == 0){
-        uint32_t op_create = 10;
         token->query_id = pcb->id;
         enviar_instruccion(conexion_storage, token, 10);
         t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
@@ -268,7 +271,11 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
             worker_enviar_error_master(conexion_master, token->query_id, FS_ERR_FUERA_DE_LIMITE);
             return;
         }
-        log_info(logger, COLOR_VERDE "Contenido leido: %s" COLOR_RESET, contenido);
+        int nro_pagina = obtener_nro_pagina(atoi(token->direccion), TAM_BLOCK);
+        t_pagina *pagina = buscar_pagina(tabla_aux->tabla_de_paginas, nro_pagina);
+        int desplazamiento = obtener_desplazamiento(atoi(token->direccion), TAM_BLOCK);
+        int direccion_fisica = pagina->nro_marco * TAM_BLOCK + desplazamiento;
+        log_info(logger, COLOR_VERDE "Query <%d>: Acción: <LEER> - Dirección Física: <%d> - Valor: <%s>" COLOR_RESET, pcb->id, direccion_fisica, contenido);
         int cod_op = 100;
         t_paquete *paquete = crear_paquete(cod_op);
 
@@ -298,7 +305,6 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
         t_tabla *tabla_destino = duplicar_tabla_de_paginas(tabla_origen);
         tabla_destino->file = strdup(file_destino);
         tabla_destino->tag = strdup(tag_destino);
-        uint32_t op_create = 11;
         enviar_instruccion(conexion_storage, token, 11);
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
         if (worker_chequear_rta_y_abort(conexion_master, r, logger))
@@ -325,7 +331,6 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
                 pagina->modificado = false;
             }
         }
-        uint32_t op_create = 12;
         enviar_instruccion(conexion_storage, token, 12);
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
         if (worker_chequear_rta_y_abort(conexion_master, r, logger))
@@ -359,19 +364,14 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
 
             }
         }
-        uint32_t op_create = 13;
-        // enviar_instruccion(conexion_storage, token, 13);
     }
     else if (strcmp(token->instruccion, "DELETE") == 0){
-        uint32_t op_create = 14;
         t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
-        
-        // Primero: buscar y limpiar TODOS los marcos que tienen este file/tag
+
         for(int i = 0; i < CANT_MARCOS; i++){
             if(tabla_de_marcos[i].file != NULL && tabla_de_marcos[i].tag != NULL){
                 if(strcmp(tabla_de_marcos[i].file, token->file) == 0 && 
                    strcmp(tabla_de_marcos[i].tag, token->tag) == 0){
-                    // Limpiar el marco completamente
                     free(tabla_de_marcos[i].file);
                     free(tabla_de_marcos[i].tag);
                     tabla_de_marcos[i].file = NULL;
@@ -579,11 +579,7 @@ int main(int argc, char *argv[]){
         tabla_de_marcos[i].uso = false;
         tabla_de_marcos[i].modificado = false;
     }
-    printf("Tabla de marcos inicializada\n");
-    for (int i = 0; i < CANT_MARCOS; i++)
-    {
-        printf("Marco %d: %s %s\n", i, tabla_de_marcos[i].file, tabla_de_marcos[i].tag);
-    }
+    
 
     memoria = inicializar_memoria(TAM_MEMORIA, BLOCK_SIZE, logger);
 
@@ -593,12 +589,8 @@ int main(int argc, char *argv[]){
         log_error(logger, "No hay marcos libres");
         return -1;
     }
-    log_info(logger, "Marco libre: %d", marco_libre);
 
     enviar_identificador(*conexion_storage, id_worker);
-
-    paquete(*conexion_master);
-    paquete(*conexion_storage);
 
     lista_de_tabla_de_paginas = list_create();
 

@@ -163,15 +163,17 @@ void desconectar_modulo(int handshake, int cliente_fd, t_log *logger){
                 sem_post(&sem_replanificar);
                 return;
         }
+        log_info(logger, "Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>.", query_desconectada->id, query_desconectada->prioridad, list_size(lista_querys)-1);
         pthread_mutex_lock(&mutex_query);
         list_remove_element(lista_querys, query_desconectada);
         pthread_mutex_unlock(&mutex_query);
                 //hacer free del PCB
-        log_info(logger, "Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>.", query_desconectada->id, query_desconectada->prioridad, list_size(lista_querys));
+        
         return;
     }
     close(cliente_fd);
 }
+
 
 
 void *atender_cliente(void *args_ptr){
