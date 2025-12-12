@@ -24,7 +24,7 @@ t_config* config_superblock;
 void storage_init_config(const char* config_path) {
     config = config_create(config_path);
 
-    PUNTO_MONTAJE = config_get_string_value(config, "PUNTO_MONTAJE");
+    PUNTO_MONTAJE = strdup(config_get_string_value(config, "PUNTO_MONTAJE"));
     FRESH_START = config_get_string_value(config, "FRESH_START");
     PUERTO_ESCUCHA = config_get_int_value(config, "PUERTO_ESCUCHA");
     LOG_LEVEL = config_get_string_value(config, "LOG_LEVEL");

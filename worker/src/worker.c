@@ -185,6 +185,7 @@ void leer_archivo_query(PCB *query_ejecutar, t_log *logger, int conexion_master,
             token->file = strtok(token->file_tag, ":");
             token->tag = strtok(NULL, ":");
         }
+        token->query_id = query_ejecutar->id;
         log_info(logger, COLOR_AMARILLO "## Query <%d>: FETCH - Program Counter: <%d> - <%s>" COLOR_RESET, query_ejecutar->id, query_ejecutar->pc, token->instruccion);
         ejecutar_instrucciones(token, conexion_storage, conexion_master, query_ejecutar, logger);
         log_info(logger, COLOR_AMARILLO "## Query <%d>: - Instrucción realizada: <%s>" COLOR_RESET, query_ejecutar->id, token->instruccion);

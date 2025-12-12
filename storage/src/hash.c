@@ -44,49 +44,49 @@ t_config* abrir_blocks_hash_index(void) {
 }
 
 
-void armar_clave_hash(const char* md5, char* buffer, size_t buffer_size) {
-    snprintf(buffer, buffer_size, "HASH_%s", md5);
+void armar_clave_hash( char* md5, char* buffer, size_t buffer_size) {
+    snprintf(buffer, buffer_size, "%s", md5);
 }
 
 
-int buscar_bloque_por_hash(const char* md5) {
+int buscar_bloque_por_hash(char* md5) {
     t_config* idx = abrir_blocks_hash_index();
     if (!idx) return -1;
 
-    char key[64];
-    armar_clave_hash(md5, key, sizeof(key));
-
     int resultado = -1;
-    if (config_has_property(idx, key)) {
-        char* valor = config_get_string_value(idx, key);
-        resultado = atoi(valor);
+
+    if (config_has_property(idx, md5)) {
+        char* valor = config_get_string_value(idx, md5);
+        if (strncmp(valor, "block", 5) == 0) {
+            resultado = atoi(valor + 5);
+        }
     }
 
     config_destroy(idx);
     return resultado;
 }
 
-// registra (o actualiza) hash -> nro_bloque_fisico
-void registrar_hash_bloque(const char* md5, int nro_bloque_fisico) {
+void registrar_hash_bloque(char* md5, int nro_bloque_fisico) {
     t_config* idx = abrir_blocks_hash_index();
     if (!idx) return;
 
     char key[64];
-    armar_clave_hash(md5, key, sizeof(key));
+    snprintf(key, sizeof(key), "%s", md5);
 
-    char valor[16];
-    sprintf(valor, "%d", nro_bloque_fisico);
+    char valor[32];
+    sprintf(valor, "block%04d", nro_bloque_fisico);
 
     config_set_value(idx, key, valor);
 
     if (!config_save(idx)) {
         log_error(logger, "No se pudo guardar blocks_hash_index.config");
     } else {
-        log_info(logger, "HASH_INDEX: %s -> bloque fisico %d", key, nro_bloque_fisico);
+        log_info(logger, "HASH_INDEX: %s -> %s", key, valor);
     }
 
     config_destroy(idx);
 }
+
 
 
 char* calcular_hash_bloque_fisico(int nro_bloque) {

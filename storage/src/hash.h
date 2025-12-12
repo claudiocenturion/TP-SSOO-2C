@@ -14,8 +14,8 @@
 
 char* path_blocks_hash_index();
 t_config* abrir_blocks_hash_index(void);
-void armar_clave_hash(const char* md5, char* buffer, size_t buffer_size);
-int buscar_bloque_por_hash(const char* md5);
-void registrar_hash_bloque(const char* md5, int nro_bloque_fisico);
+void armar_clave_hash(char* md5, char* buffer, size_t buffer_size);
+int buscar_bloque_por_hash(char* md5);
+void registrar_hash_bloque(char* md5, int nro_bloque_fisico);
 char* calcular_hash_bloque_fisico(int nro_bloque);
 #endif

@@ -348,6 +348,7 @@ void *atender_cliente(void *args_ptr){
                 interrumpir_error(w);
                 w->libre = true;
                 w->query_id = 0;
+                w->prioridad = UINT8_MAX;
                 log_info(logger, "Worker %d liberado por error de FS en Query %d", w->id, query_id2);
             }
             sem_post(&sem_replanificar);

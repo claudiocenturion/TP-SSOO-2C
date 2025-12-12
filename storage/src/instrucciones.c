@@ -971,7 +971,7 @@ void commit_file_tag(const char* file, const char* tag, uint32_t query_id) {
             }
 
             //log_info(logger, "COMMIT: %s:%s bloque logico %d deduplicado -> fisico %d (antes %d)", file, tag, i, bloque_existente, bloque_fisico_actual);
-            log_info(logger, "##<%d> - <%s>:<%s> Bloque Lógico <%d> se reasigna de <%d> a <BLOQUE_FISICO_CONFIRMADO>", query_id, file, tag, i, bloque_existente, bloque_fisico_actual);
+            //log_info(logger, "##<%d> - <%s>:<%s> Bloque Lógico <%d> se reasigna de <%d> a <BLOQUE_FISICO_CONFIRMADO>", query_id, file, tag, i, bloque_existente, bloque_fisico_actual);
         } else {
             // No hay otro bloque con el mismo hash (o el mismo es el primero):
             // Registramos hash -> bloque_fisico_actual en el índice
