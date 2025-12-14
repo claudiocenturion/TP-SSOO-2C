@@ -269,7 +269,7 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
         char *contenido = leer_de_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->tamanio, token->file, token->tag, pcb->id);
         if(contenido == NULL){
             token->query_id = pcb->id;
-            worker_enviar_error_master(conexion_master, token->query_id, FS_ERR_FUERA_DE_LIMITE);
+            worker_enviar_error_master(conexion_master, token->query_id, FS_ERR_LECTURA_NO_PERMITIDA);
             return;
         }
         int nro_pagina = obtener_nro_pagina(atoi(token->direccion), TAM_BLOCK);
@@ -310,6 +310,7 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
         if (worker_chequear_rta_y_abort(conexion_master, r, logger))
             return;
+        //sleep(1);
     }
     else if (strcmp(token->instruccion, "COMMIT") == 0){
         t_tabla *tabla_auxx = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);

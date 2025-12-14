@@ -1,0 +1,410 @@
+==13867== Memcheck, a memory error detector
+==13867== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==13867== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==13867== Command: ./bin/worker worker3.config 3
+==13867== Parent PID: 2359
+==13867== 
+==13867== Thread 3:
+==13867== Syscall param socketcall.sendto(msg) points to uninitialised byte(s)
+==13867==    at 0x4F1D96E: __libc_send (send.c:28)
+==13867==    by 0x4F1D96E: send (send.c:23)
+==13867==    by 0x110D6C: enviar_paquete (cliente.c:129)
+==13867==    by 0x10C407: ejecutar_instrucciones (worker.c:287)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867==  Address 0x50676cd is 13 bytes inside a block of size 89 alloc'd
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x11077B: serializar_paquete (cliente.c:5)
+==13867==    by 0x110D4F: enviar_paquete (cliente.c:127)
+==13867==    by 0x10C407: ejecutar_instrucciones (worker.c:287)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 
+==13867== Process terminating with default action of signal 2 (SIGINT)
+==13867==    at 0x4E87117: __futex_abstimed_wait_common64 (futex-internal.c:57)
+==13867==    by 0x4E87117: __futex_abstimed_wait_common (futex-internal.c:87)
+==13867==    by 0x4E87117: __futex_abstimed_wait_cancelable64 (futex-internal.c:139)
+==13867==    by 0x4E8C623: __pthread_clockjoin_ex (pthread_join_common.c:105)
+==13867==    by 0x10D399: ciclo_worker (worker.c:511)
+==13867==    by 0x10D8FB: main (worker.c:599)
+==13867== 
+==13867== HEAP SUMMARY:
+==13867==     in use at exit: 13,091 bytes in 157 blocks
+==13867==   total heap usage: 26,362 allocs, 26,205 frees, 1,117,131 bytes allocated
+==13867== 
+==13867== Thread 1:
+==13867== 1 bytes in 1 blocks are still reachable in loss record 1 of 43
+==13867==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10E9BC: inicializar_memoria (memoria.c:247)
+==13867==    by 0x10D874: main (worker.c:586)
+==13867== 
+==13867== 3 bytes in 1 blocks are still reachable in loss record 2 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E9E58E: strdup (strdup.c:42)
+==13867==    by 0x10C15A: ejecutar_instrucciones (worker.c:263)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 4 bytes in 1 blocks are still reachable in loss record 3 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10D56F: main (worker.c:535)
+==13867== 
+==13867== 4 bytes in 1 blocks are still reachable in loss record 4 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10D57D: main (worker.c:536)
+==13867== 
+==13867== 10 bytes in 1 blocks are still reachable in loss record 5 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E9E58E: strdup (strdup.c:42)
+==13867==    by 0x10C13D: ejecutar_instrucciones (worker.c:262)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 12 bytes in 4 blocks are still reachable in loss record 6 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10FCED: leer_de_memoria (memoria.c:515)
+==13867==    by 0x10C217: ejecutar_instrucciones (worker.c:269)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 14 bytes in 1 blocks are still reachable in loss record 7 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E9E58E: strdup (strdup.c:42)
+==13867==    by 0x486E9A7: string_duplicate (string.c:43)
+==13867==    by 0x486E27C: log_create (log.c:75)
+==13867==    by 0x110E0B: iniciar_logger (cliente.c:153)
+==13867==    by 0x10D5F0: main (worker.c:545)
+==13867== 
+==13867== 14 bytes in 1 blocks are still reachable in loss record 8 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10DBA0: deserializar_pcb_de_buffer (pcb_io.c:60)
+==13867==    by 0x10DDC5: recibir_pcb (pcb_io.c:105)
+==13867==    by 0x10D160: hilo_escucha_master (worker.c:453)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 15 bytes in 1 blocks are still reachable in loss record 9 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E9E58E: strdup (strdup.c:42)
+==13867==    by 0x486B2B1: config_create (config.c:38)
+==13867==    by 0x110E51: iniciar_config (cliente.c:166)
+==13867==    by 0x10D5B0: main (worker.c:541)
+==13867== 
+==13867== 15 bytes in 1 blocks are still reachable in loss record 10 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E9E58E: strdup (strdup.c:42)
+==13867==    by 0x4ED0C10: tzset_internal (tzset.c:402)
+==13867==    by 0x4ED15A6: __tz_convert (tzset.c:577)
+==13867==    by 0x486DC63: temporal_get_string_time (temporal.c:44)
+==13867==    by 0x486E800: _log_write_in_level (log.c:146)
+==13867==    by 0x486E536: log_info (log.c:102)
+==13867==    by 0x10D60F: main (worker.c:546)
+==13867== 
+==13867== 16 bytes in 1 blocks are still reachable in loss record 11 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486B29B: config_create (config.c:36)
+==13867==    by 0x110E51: iniciar_config (cliente.c:166)
+==13867==    by 0x10D5B0: main (worker.c:541)
+==13867== 
+==13867== 16 bytes in 1 blocks are still reachable in loss record 12 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486C475: list_create (list.c:37)
+==13867==    by 0x10DECE: inicializar_lru (memoria.c:50)
+==13867==    by 0x10E957: inicializar_memoria (memoria.c:241)
+==13867==    by 0x10D874: main (worker.c:586)
+==13867== 
+==13867== 16 bytes in 1 blocks are still reachable in loss record 13 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10E991: inicializar_memoria (memoria.c:244)
+==13867==    by 0x10D874: main (worker.c:586)
+==13867== 
+==13867== 16 bytes in 1 blocks are still reachable in loss record 14 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486C475: list_create (list.c:37)
+==13867==    by 0x10D8DB: main (worker.c:597)
+==13867== 
+==13867== 16 bytes in 1 blocks are still reachable in loss record 15 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486C475: list_create (list.c:37)
+==13867==    by 0x10D316: ciclo_worker (worker.c:502)
+==13867==    by 0x10D8FB: main (worker.c:599)
+==13867== 
+==13867== 16 bytes in 1 blocks are still reachable in loss record 16 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486C475: list_create (list.c:37)
+==13867==    by 0x10C180: ejecutar_instrucciones (worker.c:265)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 16 bytes in 1 blocks are still reachable in loss record 17 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486D6C9: list_create_element (list.c:379)
+==13867==    by 0x486D617: list_iterator_add (list.c:359)
+==13867==    by 0x486C4EA: list_add (list.c:46)
+==13867==    by 0x10C19E: ejecutar_instrucciones (worker.c:266)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 16 bytes in 1 blocks are still reachable in loss record 18 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10EE2C: enviar_pagina_desde_marco (memoria.c:344)
+==13867==    by 0x10E44D: reemplazo_clock (memoria.c:164)
+==13867==    by 0x10E918: algoritmo_de_reemplazo (memoria.c:233)
+==13867==    by 0x10FB7F: leer_de_memoria (memoria.c:502)
+==13867==    by 0x10C217: ejecutar_instrucciones (worker.c:269)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 17 bytes in 1 blocks are still reachable in loss record 19 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4ED1AC2: __tzfile_read (tzfile.c:275)
+==13867==    by 0x4ED0C23: tzset_internal (tzset.c:405)
+==13867==    by 0x4ED15A6: __tz_convert (tzset.c:577)
+==13867==    by 0x486DC63: temporal_get_string_time (temporal.c:44)
+==13867==    by 0x486E800: _log_write_in_level (log.c:146)
+==13867==    by 0x486E536: log_info (log.c:102)
+==13867==    by 0x10D60F: main (worker.c:546)
+==13867== 
+==13867== 20 bytes in 1 blocks are still reachable in loss record 20 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4ED0917: __tzstring_len (tzset.c:98)
+==13867==    by 0x4ED0917: __tzstring (tzset.c:121)
+==13867==    by 0x4ED2264: __tzfile_read (tzfile.c:408)
+==13867==    by 0x4ED0C23: tzset_internal (tzset.c:405)
+==13867==    by 0x4ED15A6: __tz_convert (tzset.c:577)
+==13867==    by 0x486DC63: temporal_get_string_time (temporal.c:44)
+==13867==    by 0x486E800: _log_write_in_level (log.c:146)
+==13867==    by 0x486E536: log_info (log.c:102)
+==13867==    by 0x10D60F: main (worker.c:546)
+==13867== 
+==13867== 24 bytes in 1 blocks are still reachable in loss record 21 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486B7BB: dictionary_create (dictionary.c:38)
+==13867==    by 0x486B2C3: config_create (config.c:39)
+==13867==    by 0x110E51: iniciar_config (cliente.c:166)
+==13867==    by 0x10D5B0: main (worker.c:541)
+==13867== 
+==13867== 24 bytes in 1 blocks are still reachable in loss record 22 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486DFD3: bitarray_create_with_mode (bitarray.c:37)
+==13867==    by 0x10E9DA: inicializar_memoria (memoria.c:249)
+==13867==    by 0x10D874: main (worker.c:586)
+==13867== 
+==13867== 28 bytes in 1 blocks are still reachable in loss record 23 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10F810: leer_de_memoria (memoria.c:456)
+==13867==    by 0x10C217: ejecutar_instrucciones (worker.c:269)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 32 bytes in 1 blocks are still reachable in loss record 24 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486E181: log_create (log.c:47)
+==13867==    by 0x110E0B: iniciar_logger (cliente.c:153)
+==13867==    by 0x10D5F0: main (worker.c:545)
+==13867== 
+==13867== 32 bytes in 1 blocks are still reachable in loss record 25 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10C126: ejecutar_instrucciones (worker.c:261)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 40 bytes in 4 blocks are still reachable in loss record 26 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10FC7F: leer_de_memoria (memoria.c:513)
+==13867==    by 0x10C217: ejecutar_instrucciones (worker.c:269)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 48 bytes in 1 blocks are still reachable in loss record 27 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10DB38: deserializar_pcb_de_buffer (pcb_io.c:49)
+==13867==    by 0x10DDC5: recibir_pcb (pcb_io.c:105)
+==13867==    by 0x10D160: hilo_escucha_master (worker.c:453)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 64 bytes in 1 blocks are still reachable in loss record 28 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10E9A0: inicializar_memoria (memoria.c:245)
+==13867==    by 0x10D874: main (worker.c:586)
+==13867== 
+==13867== 69 bytes in 9 blocks are still reachable in loss record 29 of 43
+==13867==    at 0x484DCD3: realloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486EEE3: string_trim_right (string.c:131)
+==13867==    by 0x486EDCC: string_trim (string.c:108)
+==13867==    by 0x486B194: add_cofiguration.0 (config.c:57)
+==13867==    by 0x486F2F8: string_iterate_lines (string.c:200)
+==13867==    by 0x486B38B: config_create (config.c:63)
+==13867==    by 0x110E51: iniciar_config (cliente.c:166)
+==13867==    by 0x10D5B0: main (worker.c:541)
+==13867== 
+==13867== 72 bytes in 1 blocks are still reachable in loss record 30 of 43
+==13867==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10B63F: leer_archivo_query (worker.c:141)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 96 bytes in 1 blocks are still reachable in loss record 31 of 43
+==13867==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10D7AB: main (worker.c:576)
+==13867== 
+==13867== 121 bytes in 9 blocks are still reachable in loss record 32 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E9E58E: strdup (strdup.c:42)
+==13867==    by 0x486B907: dictionary_put (dictionary.c:73)
+==13867==    by 0x486B1B8: add_cofiguration.0 (config.c:58)
+==13867==    by 0x486F2F8: string_iterate_lines (string.c:200)
+==13867==    by 0x486B38B: config_create (config.c:63)
+==13867==    by 0x110E51: iniciar_config (cliente.c:166)
+==13867==    by 0x10D5B0: main (worker.c:541)
+==13867== 
+==13867== 160 bytes in 1 blocks are still reachable in loss record 33 of 43
+==13867==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486B7E0: dictionary_create (dictionary.c:40)
+==13867==    by 0x486B2C3: config_create (config.c:39)
+==13867==    by 0x110E51: iniciar_config (cliente.c:166)
+==13867==    by 0x10D5B0: main (worker.c:541)
+==13867== 
+==13867== 272 bytes in 1 blocks are possibly lost in loss record 34 of 43
+==13867==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==13867==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==13867==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==13867==    by 0x4E8B7B4: allocate_stack (allocatestack.c:430)
+==13867==    by 0x4E8B7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==13867==    by 0x10D369: ciclo_worker (worker.c:508)
+==13867==    by 0x10D8FB: main (worker.c:599)
+==13867== 
+==13867== 272 bytes in 1 blocks are possibly lost in loss record 35 of 43
+==13867==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==13867==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==13867==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==13867==    by 0x4E8B7B4: allocate_stack (allocatestack.c:430)
+==13867==    by 0x4E8B7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==13867==    by 0x10D388: ciclo_worker (worker.c:509)
+==13867==    by 0x10D8FB: main (worker.c:599)
+==13867== 
+==13867== 288 bytes in 9 blocks are still reachable in loss record 36 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486C018: dictionary_create_element (dictionary.c:249)
+==13867==    by 0x486B91B: dictionary_put (dictionary.c:73)
+==13867==    by 0x486B1B8: add_cofiguration.0 (config.c:58)
+==13867==    by 0x486F2F8: string_iterate_lines (string.c:200)
+==13867==    by 0x486B38B: config_create (config.c:63)
+==13867==    by 0x110E51: iniciar_config (cliente.c:166)
+==13867==    by 0x10D5B0: main (worker.c:541)
+==13867== 
+==13867== 344 bytes in 43 blocks are still reachable in loss record 37 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x10F8E8: leer_de_memoria (memoria.c:472)
+==13867==    by 0x10C217: ejecutar_instrucciones (worker.c:269)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 472 bytes in 1 blocks are still reachable in loss record 38 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E7564D: __fopen_internal (iofopen.c:65)
+==13867==    by 0x4E7564D: fopen@@GLIBC_2.2.5 (iofopen.c:86)
+==13867==    by 0x486DAB1: txt_open_for_append (txt.c:23)
+==13867==    by 0x486E210: log_create (log.c:62)
+==13867==    by 0x110E0B: iniciar_logger (cliente.c:153)
+==13867==    by 0x10D5F0: main (worker.c:545)
+==13867== 
+==13867== 472 bytes in 1 blocks are still reachable in loss record 39 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E7564D: __fopen_internal (iofopen.c:65)
+==13867==    by 0x4E7564D: fopen@@GLIBC_2.2.5 (iofopen.c:86)
+==13867==    by 0x10B437: leer_archivo_query (worker.c:103)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 688 bytes in 43 blocks are still reachable in loss record 40 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x486D6C9: list_create_element (list.c:379)
+==13867==    by 0x486D0B5: list_add_sorted (list.c:257)
+==13867==    by 0x10F93A: leer_de_memoria (memoria.c:478)
+==13867==    by 0x10C217: ejecutar_instrucciones (worker.c:269)
+==13867==    by 0x10BA94: leer_archivo_query (worker.c:190)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== 1,024 bytes in 1 blocks are still reachable in loss record 41 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E74BA3: _IO_file_doallocate (filedoalloc.c:101)
+==13867==    by 0x4E83CDF: _IO_doallocbuf (genops.c:347)
+==13867==    by 0x4E82F5F: _IO_file_overflow@@GLIBC_2.2.5 (fileops.c:744)
+==13867==    by 0x4E816D4: _IO_new_file_xsputn (fileops.c:1243)
+==13867==    by 0x4E816D4: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==13867==    by 0x4E6D00B: outstring_func (vfprintf-internal.c:239)
+==13867==    by 0x4E6D00B: __vfprintf_internal (vfprintf-internal.c:1517)
+==13867==    by 0x4E5679E: printf (printf.c:33)
+==13867==    by 0x486DB14: txt_write_in_stdout (txt.c:32)
+==13867==    by 0x486E8CF: _log_write_in_level (log.c:166)
+==13867==    by 0x486E536: log_info (log.c:102)
+==13867==    by 0x10D60F: main (worker.c:546)
+==13867== 
+==13867== 4,096 bytes in 1 blocks are still reachable in loss record 42 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E74BA3: _IO_file_doallocate (filedoalloc.c:101)
+==13867==    by 0x4E83CDF: _IO_doallocbuf (genops.c:347)
+==13867==    by 0x4E82F5F: _IO_file_overflow@@GLIBC_2.2.5 (fileops.c:744)
+==13867==    by 0x4E816D4: _IO_new_file_xsputn (fileops.c:1243)
+==13867==    by 0x4E816D4: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==13867==    by 0x4E75A9C: fputs (iofputs.c:38)
+==13867==    by 0x486DADA: txt_write_in_file (txt.c:27)
+==13867==    by 0x486E881: _log_write_in_level (log.c:158)
+==13867==    by 0x486E536: log_info (log.c:102)
+==13867==    by 0x10D60F: main (worker.c:546)
+==13867== 
+==13867== 4,096 bytes in 1 blocks are still reachable in loss record 43 of 43
+==13867==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==13867==    by 0x4E74BA3: _IO_file_doallocate (filedoalloc.c:101)
+==13867==    by 0x4E83CDF: _IO_doallocbuf (genops.c:347)
+==13867==    by 0x4E82CDB: _IO_file_underflow@@GLIBC_2.2.5 (fileops.c:485)
+==13867==    by 0x4E83D95: _IO_default_uflow (genops.c:362)
+==13867==    by 0x4E7641B: _IO_getline_info (iogetline.c:60)
+==13867==    by 0x4E7540F: fgets (iofgets.c:53)
+==13867==    by 0x10BB0A: leer_archivo_query (worker.c:118)
+==13867==    by 0x10D2E1: hilo_ejecutor (worker.c:496)
+==13867==    by 0x4E8AAC2: start_thread (pthread_create.c:442)
+==13867==    by 0x4F1BA73: clone (clone.S:100)
+==13867== 
+==13867== LEAK SUMMARY:
+==13867==    definitely lost: 0 bytes in 0 blocks
+==13867==    indirectly lost: 0 bytes in 0 blocks
+==13867==      possibly lost: 544 bytes in 2 blocks
+==13867==    still reachable: 12,547 bytes in 155 blocks
+==13867==         suppressed: 0 bytes in 0 blocks
+==13867== 
+==13867== For lists of detected and suppressed errors, rerun with: -s
+==13867== ERROR SUMMARY: 41 errors from 3 contexts (suppressed: 0 from 0)

@@ -452,7 +452,7 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
 
 
 
-char* leer_de_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica,uint32_t cantidad, char* file,char* tag,uint16_t query_id){
+char* leer_de_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_paginas, uint32_t direccion_logica,uint32_t cantidad, char* file,char* tag, uint16_t query_id){
     char* resultado = malloc(cantidad + 1);
     char* write_ptr = resultado;
 
@@ -490,7 +490,7 @@ char* leer_de_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_pagi
             recv(conexion_storage, buffer_bloque, TAM_BLOCK, MSG_WAITALL);
 
             t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
-            if (worker_chequear_rta_y_abort(fd_master, r, logger))
+            if (!r.ok)
                 return NULL;
             
             log_info(logger, "Pagina %d recibida del Storage (READ)", nro_pagina);

@@ -259,7 +259,14 @@ void *atender_cliente(void *args_ptr){
         case QUERY_FINISH:
             uint8_t query_id_finalizada = 0;
             recv(*cliente_fd, &query_id_finalizada, sizeof(uint8_t), MSG_WAITALL);
+
             PCB* query_terminada = buscar_query_por_id(query_id_finalizada, logger);
+            if (query_terminada == NULL){
+                //log_info(logger, "Query %d fue removida de la lista de querys", query_desalojada->id);
+                sem_post(&sem_replanificar);
+                break;
+            }
+
             query_terminada->estado = EXIT;
             int cod_op_finish = 25;
             send(query_terminada->fd_query, &cod_op_finish, sizeof(uint32_t), 0);
