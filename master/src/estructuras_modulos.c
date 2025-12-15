@@ -1,4 +1,5 @@
 #include "estructuras_modulos.h"
+#include <pthread.h>
 
 int ID_QUERY=1;
 extern pthread_mutex_t mutex_query_id;

@@ -32,14 +32,12 @@ extern t_list* lista_querys;
 
 
 PCB* buscar_query_por_query_id(uint8_t query_id){
-    //pthread_mutex_lock(&mutex_query);
     for (int i = 0; i < list_size(lista_querys); i++){
         PCB* query_aux = (PCB*)list_get(lista_querys, i);
         if (query_aux->id == query_id){
             return query_aux;
         }
     }
-    //pthread_mutex_unlock(&mutex_query);
     return NULL;
 }
 
@@ -119,30 +117,30 @@ void* aplicar_aging(void* arg) {
     int query_id = args->query_id;
     t_log* logger = args->logger;
     free(args);
-
+    sem_post(&sem_replanificar);
     int retardo = atoi(TIEMPO_AGING) * 1000;
+    PCB* query = buscar_query_por_query_id(query_id);
     while (1) {
-        PCB* query = buscar_query_por_query_id(query_id);
+        
         if (query == NULL){
             break;
         }
         if (query->estado == EXEC) {
             sem_wait(&query->sem_aging_query);
-
         }
         if (query->estado == EXIT) {
             break;
         }
-
         if (query->estado == READY && query->prioridad > 0) {
+            usleep(retardo);
+            pthread_mutex_lock(&mutex_query);
             int vieja = query->prioridad;
             query->prioridad--;
+            pthread_mutex_unlock(&mutex_query);
             log_info(logger, "# Query <%d> Cambio de prioridad: <%d> - <%d>", query->id, vieja, query->prioridad);
             sem_post(&sem_replanificar);
         }
-        if (query->estado == READY) {
-            usleep(retardo);
-        }
+        
     }
     return NULL;
 }
@@ -190,7 +188,7 @@ void* hilo_replanificador(void* args_ptr) {
             pthread_mutex_unlock(&mutex_worker);
             if(w == NULL && list_is_empty(lista_workers)){
                 log_info(logger, "No hay workers libres");
-                continue;
+                break;
             }
             if (w != NULL && w->libre) {
                 pthread_mutex_lock(&mutex_query);
@@ -199,7 +197,6 @@ void* hilo_replanificador(void* args_ptr) {
                 w->libre = false;
                 w->query_id = query_a_replanificar->id;
                 pthread_mutex_unlock(&mutex_query);
-                //sem_wait(&query_a_replanificar->sem_aging_query);
                 log_info(logger, "## Se envía la Query <%d> (<%d>) al Worker <%d>", query_a_replanificar->id, query_a_replanificar->prioridad, w->id);
                 enviar_pcb(w->cpu_fd, query_a_replanificar, 1);
             } else if (w != NULL && w->libre == false) {
@@ -211,10 +208,9 @@ void* hilo_replanificador(void* args_ptr) {
                 w->prioridad = query_a_replanificar->prioridad;
                 w->query_id = query_a_replanificar->id;
                 query_a_replanificar->estado=EXEC;
-                //sem_wait(&query_a_replanificar->sem_aging_query);
                 uint32_t cancelar_query = 1;
                 enviar_pcb(w->cpu_fd, query_a_replanificar, cancelar_query);
-                log_info(logger, "## Se envía la Query <%d> al Worker <%d>", query_a_replanificar->id, w->id);
+                log_info(logger, "## Se envía la Query <%d> (<%d>) al Worker <%d>", query_a_replanificar->id, query_a_replanificar->prioridad, w->id);
             }
             else if (w == NULL) {
                 pthread_mutex_lock(&mutex_cola_ready);
@@ -223,7 +219,7 @@ void* hilo_replanificador(void* args_ptr) {
             }
             
         }
-        //pthread_mutex_unlock(&mutex_query); 
+        pthread_mutex_unlock(&mutex_query); 
     }
     return NULL;
 }
