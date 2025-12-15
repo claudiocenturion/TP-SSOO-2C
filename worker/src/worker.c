@@ -195,10 +195,6 @@ void leer_archivo_query(PCB *query_ejecutar, t_log *logger, int conexion_master,
     }
 
     fclose(archivo);
-    uint32_t op = 10;
-    send(conexion_master, &op, sizeof(uint32_t), 0);
-    log_info(logger, COLOR_VERDE "Query %d finalizada correctamente" COLOR_RESET, query_ejecutar->id);
-    send(conexion_master, &query_ejecutar->id, sizeof(uint8_t), 0);
     free(query_ejecutar->path_query);
     free(query_ejecutar);
 }
@@ -419,6 +415,12 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
         t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
         if (worker_chequear_rta_y_abort(conexion_master, r, logger))
             return;
+    }else if (strcmp(token->instruccion, "END") == 0){
+        uint32_t op = 10;
+        token->query_id = pcb->id;
+        send(conexion_master, &op, sizeof(uint32_t), 0);
+        log_info(logger, COLOR_VERDE "Query %d finalizada correctamente" COLOR_RESET, token->query_id);
+        send(conexion_master, &token->query_id, sizeof(uint8_t), 0);
     }
 }
 

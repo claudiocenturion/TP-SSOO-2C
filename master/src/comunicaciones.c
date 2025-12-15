@@ -307,9 +307,9 @@ void *atender_cliente(void *args_ptr){
             query_original->pc = query_desalojada->pc;
             query_original->prioridad = query_desalojada->prioridad;
             sem_post(&query_original->sem_aging_query);
-            pthread_mutex_lock(&mutex_query);
+            pthread_mutex_lock(&mutex_cola_ready);
             push(cola_ready_aging, query_original);
-            pthread_mutex_unlock(&mutex_query);
+            pthread_mutex_unlock(&mutex_cola_ready);
             destruir_pcb(query_desalojada);
             break;
             

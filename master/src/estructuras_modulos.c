@@ -12,7 +12,9 @@ PCB* crear_pcb(int fd_query, char* path, uint32_t path_length, uint8_t prioridad
     pcb_nuevo->prioridad = prioridad;
     pcb_nuevo->estado = READY;
     pcb_nuevo->pc = 0;
+    pthread_mutex_lock(&mutex_query_id);
     pcb_nuevo->id= ID_QUERY++;
+    pthread_mutex_unlock(&mutex_query_id);
     //pcb_nuevo->tabla_de_paginas = NULL;
     sem_init(&pcb_nuevo->sem_aging_query, 0, 0);
     return pcb_nuevo;
