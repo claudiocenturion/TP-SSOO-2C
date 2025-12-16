@@ -33,7 +33,9 @@ extern t_list* lista_querys;
 
 PCB* buscar_query_por_query_id(uint8_t query_id){
     for (int i = 0; i < list_size(lista_querys); i++){
+        pthread_mutex_lock(&mutex_query);
         PCB* query_aux = (PCB*)list_get(lista_querys, i);
+        pthread_mutex_unlock(&mutex_query);
         if (query_aux->id == query_id){
             return query_aux;
         }
