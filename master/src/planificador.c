@@ -20,7 +20,7 @@ extern char* TIEMPO_AGING;
 
 
 extern sem_t sem_replanificar;
-extern sem_t sem_aging;
+extern sem_t sem_iniciar_planificador;
 
 extern t_list* cola_ready_aging;
 extern pthread_mutex_t mutex_query;
@@ -121,22 +121,16 @@ void* aplicar_aging(void* arg) {
     int retardo = atoi(TIEMPO_AGING) * 1000;
     PCB* query = buscar_query_por_query_id(query_id);
     while (1) {
-        
-        if (query == NULL){
-            break;
-        }
-        if (query->estado == EXEC) {
-            sem_wait(&query->sem_aging_query);
-        }
+        sem_wait(&query->sem_aging_query);
         if (query->estado == EXIT) {
             break;
         }
         if (query->estado == READY && query->prioridad > 0) {
             usleep(retardo);
-            pthread_mutex_lock(&mutex_query);
+            pthread_mutex_lock(&query->mutex);
             int vieja = query->prioridad;
             query->prioridad--;
-            pthread_mutex_unlock(&mutex_query);
+            pthread_mutex_unlock(&query->mutex);
             log_info(logger, "# Query <%d> Cambio de prioridad: <%d> - <%d>", query->id, vieja, query->prioridad);
             sem_post(&sem_replanificar);
         }
@@ -170,7 +164,7 @@ void* pop(t_list* pila) {
 
 void* hilo_replanificador(void* args_ptr) {
     t_log* logger = (t_log*) args_ptr;
-
+    //sem_wait(&sem_iniciar_planificador);
     while (1) {
         sem_wait(&sem_replanificar);  // Espero que haya algo para replanificar
         if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0){
@@ -191,23 +185,32 @@ void* hilo_replanificador(void* args_ptr) {
                 break;
             }
             if (w != NULL && w->libre) {
-                pthread_mutex_lock(&mutex_query);
+                pthread_mutex_lock(&query_a_replanificar->mutex);
                 query_a_replanificar->estado = EXEC;
+                pthread_mutex_unlock(&query_a_replanificar->mutex);
+                pthread_mutex_lock(&w->mutex);
                 w->prioridad = query_a_replanificar->prioridad;
                 w->libre = false;
                 w->query_id = query_a_replanificar->id;
-                pthread_mutex_unlock(&mutex_query);
+                pthread_mutex_unlock(&w->mutex);
                 log_info(logger, "## Se envía la Query <%d> (<%d>) al Worker <%d>", query_a_replanificar->id, query_a_replanificar->prioridad, w->id);
                 enviar_pcb(w->cpu_fd, query_a_replanificar, 1);
             } else if (w != NULL && w->libre == false) {
                 PCB* query_a_desalojar = buscar_query_por_query_id(w->query_id);
+                pthread_mutex_lock(&query_a_desalojar->mutex);
                 query_a_desalojar->estado = READY;
+                pthread_mutex_unlock(&query_a_desalojar->mutex);
                 interrumpir(w);
                 log_info(logger, "## Se desaloja la Query <%d> (<%d>) del Worker <%d> - Motivo: <PRIORIDAD>", query_a_desalojar->id, query_a_desalojar->prioridad, w->id);
+                pthread_mutex_lock(&w->mutex);
                 w->libre = false;
                 w->prioridad = query_a_replanificar->prioridad;
                 w->query_id = query_a_replanificar->id;
+                pthread_mutex_unlock(&w->mutex);
+                sem_post(&query_a_replanificar->sem_aging_query);
+                pthread_mutex_lock(&query_a_replanificar->mutex);
                 query_a_replanificar->estado=EXEC;
+                pthread_mutex_unlock(&query_a_replanificar->mutex);
                 uint32_t cancelar_query = 1;
                 enviar_pcb(w->cpu_fd, query_a_replanificar, cancelar_query);
                 log_info(logger, "## Se envía la Query <%d> (<%d>) al Worker <%d>", query_a_replanificar->id, query_a_replanificar->prioridad, w->id);
@@ -216,10 +219,11 @@ void* hilo_replanificador(void* args_ptr) {
                 pthread_mutex_lock(&mutex_cola_ready);
                 list_add_in_index(cola_ready_aging, 0, query_a_replanificar);
                 pthread_mutex_unlock(&mutex_cola_ready);
+                if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0 && atoi(TIEMPO_AGING) != 0){
+                    sem_post(&query_a_replanificar->sem_aging_query);
+                }
             }
-            
         }
-        pthread_mutex_unlock(&mutex_query); 
     }
     return NULL;
 }

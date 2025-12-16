@@ -12,7 +12,7 @@
 #include <commons/collections/dictionary.h>
 #include <string.h>
 #include <semaphore.h>
-
+#include <pthread.h>
 typedef enum {
     READY,
     EXEC,
@@ -30,6 +30,7 @@ typedef struct {
     uint16_t pc;
     //t_list* tabla_de_paginas;
     sem_t sem_aging_query;
+    pthread_mutex_t mutex;
 }PCB;
 
 typedef struct{
@@ -40,6 +41,7 @@ typedef struct{
     uint8_t prioridad;
     uint8_t PC;// Cuando se desaloja tiene q guardar el PC para luego continuar donde staba
    // char * path_query_ejecucion;
+    pthread_mutex_t mutex;
 }worker;
 
 PCB* crear_pcb(int fd_query, char* path, uint32_t path_length, uint8_t prioridad);

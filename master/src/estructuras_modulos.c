@@ -1,5 +1,4 @@
 #include "estructuras_modulos.h"
-#include <pthread.h>
 
 int ID_QUERY=1;
 extern pthread_mutex_t mutex_query_id;
@@ -13,6 +12,7 @@ PCB* crear_pcb(int fd_query, char* path, uint32_t path_length, uint8_t prioridad
     pcb_nuevo->prioridad = prioridad;
     pcb_nuevo->estado = READY;
     pcb_nuevo->pc = 0;
+    pthread_mutex_init(&pcb_nuevo->mutex, NULL);//Inicializar el mutex INTERNO DEL PCB,ESTE ES PROPIO DE CADA QUERY
     pthread_mutex_lock(&mutex_query_id);
     pcb_nuevo->id= ID_QUERY++;
     pthread_mutex_unlock(&mutex_query_id);
@@ -36,5 +36,6 @@ worker* crear_worker(uint16_t id, int cpu_fd) {
     nuevo_worker->libre = true;
     nuevo_worker->PC = 0;
     nuevo_worker->prioridad = UINT8_MAX; //pone nro maximo de uint8_t;
+    pthread_mutex_init(&nuevo_worker->mutex, NULL);//Inicializar el mutex INTERNO DEL WORKER,ESTE ES PROPIO DE CADA WORKER
     return nuevo_worker;
 }

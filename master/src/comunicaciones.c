@@ -21,7 +21,7 @@ pthread_mutex_t mutex_query_id = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_ready = PTHREAD_MUTEX_INITIALIZER;
 
 sem_t sem_replanificar;
-sem_t sem_aging;
+sem_t sem_iniciar_planificador;
 
 extern char *ALGORITMO_PLANIFICACION;
 extern char *TIEMPO_AGING;
@@ -29,7 +29,7 @@ PCB *buscar_query_por_id(uint8_t query_id, t_log *logger);
 
 void inicializar_semaforos(void){
     sem_init(&sem_replanificar, 0, 0);
-    sem_init(&sem_aging, 0, 0);
+    sem_init(&sem_iniciar_planificador, 0, 0);
 }
 
 void inicializar_listas(void){
@@ -226,7 +226,6 @@ void *atender_cliente(void *args_ptr){
             pthread_mutex_lock(&mutex_cola_ready);
             push(cola_ready_aging, query);
             pthread_mutex_unlock(&mutex_cola_ready);
-            
             if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0 && atoi(TIEMPO_AGING) != 0){
                 sem_post(&sem_replanificar);
                 query_aging(query->id, logger);
@@ -267,7 +266,9 @@ void *atender_cliente(void *args_ptr){
                 break;
             }
 
+            pthread_mutex_lock(&query_terminada->mutex);
             query_terminada->estado = EXIT;
+            pthread_mutex_unlock(&query_terminada->mutex);
             int cod_op_finish = 25;
             send(query_terminada->fd_query, &cod_op_finish, sizeof(uint32_t), 0);
 
@@ -276,10 +277,11 @@ void *atender_cliente(void *args_ptr){
                 log_error(logger, "No se encontró el worker que termino la query (fd=%d)", *cliente_fd);
                 break;
             }
+            pthread_mutex_lock(&worker_terminado->mutex);
             worker_terminado->libre = true;
             worker_terminado->query_id = 0;
             worker_terminado->prioridad = UINT8_MAX; 
-
+            pthread_mutex_unlock(&worker_terminado->mutex);
             log_info(logger, "## Se terminó la Query <%d> en el Worker <%d>", query_id_finalizada, worker_terminado->id);
             //destruir_pcb(query_terminada);
             
@@ -303,10 +305,13 @@ void *atender_cliente(void *args_ptr){
                 log_error(logger, "No se encontró la query %d", query_desalojada->id);
                 break;
             }
+            pthread_mutex_lock(&query_original->mutex);
             query_original->estado = READY;
             query_original->pc = query_desalojada->pc;
             query_original->prioridad = query_desalojada->prioridad;
+            pthread_mutex_unlock(&query_original->mutex);
             sem_post(&query_original->sem_aging_query);
+
             pthread_mutex_lock(&mutex_cola_ready);
             push(cola_ready_aging, query_original);
             pthread_mutex_unlock(&mutex_cola_ready);
@@ -353,9 +358,11 @@ void *atender_cliente(void *args_ptr){
             worker *w = buscar_worker_por_query_id(query_id2, logger);
             if (w){
                 interrumpir_error(w);
+                pthread_mutex_lock(&w->mutex);
                 w->libre = true;
                 w->query_id = 0;
                 w->prioridad = UINT8_MAX;
+                pthread_mutex_unlock(&w->mutex);
                 log_info(logger, "Worker %d liberado por error de FS en Query %d", w->id, query_id2);
             }
             sem_post(&sem_replanificar);
