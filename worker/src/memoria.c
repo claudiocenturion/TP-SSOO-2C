@@ -161,7 +161,7 @@ int reemplazo_clock(t_log* logger, int conexion_storage, uint16_t query_id, char
     pagina_a_limpiar->nro_marco = -1;
     pagina_a_limpiar->modificado = false;
 
-    enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre, logger);
+    enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre, logger, query_id);
     log_info(logger,"“Query <%d>: Se libera el Marco: <%d> perteneciente al - File: <%s> - Tag: <%s>”", query_id, marco_libre, file_a_limpiar, tag_a_limpiar);
     log_info(logger, "Pagina %d limpiada de la tabla de paginas", nro_pagina_a_limpiar);
 
@@ -208,7 +208,7 @@ int reemplazo_lru(int conexion_storage, t_log* logger, uint16_t query_id, char* 
     pag->nro_marco = -1;
     pag->modificado = false;
 
-    enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre, logger);
+    enviar_pagina_desde_marco(conexion_storage, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, marco_libre, logger, query_id);
     log_info(logger,"“Query <%d>: Se libera el Marco: <%d> perteneciente al - File: <%s> - Tag: <%s>”", query_id, marco_libre, file_a_limpiar, tag_a_limpiar);
     log_info(logger, "Query <%d>: Se reemplaza la página <%s:%s>/<%d> por la <%s:%s>/<%d>", query_id, file_a_limpiar, tag_a_limpiar, nro_pagina_a_limpiar, file, tag, nro_pagina);
     log_info(logger, "Query <%d>: Se asigna el Marco: <%d> a la Página: <%d> perteneciente al - File: <%s> - Tag: <%s>", query_id, marco_libre, nro_pagina, file, tag);
@@ -316,7 +316,7 @@ t_tabla* buscar_tabla_de_paginas_por_file_tag(char* file, char* tag){
 }
 
 
-void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int nro_pagina, void* contenido_pagina, uint32_t tam_bloque, uint8_t operacion){
+void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int nro_pagina, void* contenido_pagina, uint32_t tam_bloque, uint8_t operacion, uint8_t query_id){
         uint16_t op_enviar_pagina = 17;   
         t_paquete* paquete = crear_paquete(op_enviar_pagina);
 
@@ -334,19 +334,19 @@ void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int n
         agregar_a_paquete(paquete, contenido_pagina, tam_bloque);
         //lo que sea
         agregar_a_paquete(paquete, &operacion, sizeof(uint8_t));
-    
+        agregar_a_paquete(paquete, &query_id, sizeof(uint8_t));
 
         enviar_paquete(paquete, conexion_storage);
         eliminar_paquete(paquete);
 }
 
-void enviar_pagina_desde_marco(int conexion_storage,char* file, char* tag, int nro_pagina, int nro_marco, t_log* logger){
+void enviar_pagina_desde_marco(int conexion_storage,char* file, char* tag, int nro_pagina, int nro_marco, t_log* logger, uint8_t query_id){
     char* pagina = malloc(TAM_BLOCK);
     memcpy(pagina, memoria->memoria_interna + (nro_marco * TAM_BLOCK), TAM_BLOCK);
     
     printf(COLOR_CIAN "=== Enviando pagina %d (marco %d) de %s:%s ===\n" COLOR_RESET, nro_pagina, nro_marco, file, tag);
     uint8_t operacion = 66;
-    enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, pagina, TAM_BLOCK, operacion);
+    enviar_pagina_al_storage(conexion_storage,file, tag, nro_pagina, pagina, TAM_BLOCK, operacion, query_id);
     t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
     log_info(logger, "Respuesta recibida de storage: %d", r.ok);
     if (worker_chequear_rta_y_abort(fd_master, r, logger))

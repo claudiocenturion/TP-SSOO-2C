@@ -89,7 +89,7 @@ void flush_por_desalojo(PCB *pcb, int conexion_storage, t_log *logger){
                 char *file_tag = string_from_format("%s:%s", tabla->file, tabla->tag);
                 enviar_pagina_al_storage(conexion_storage, tabla->file, tabla->tag, pagina->nro_pagina,
                                          memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK,
-                                         TAM_BLOCK, operacion);
+                                         TAM_BLOCK, operacion, pcb->id);
                 free(file_tag);
                 t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
                 pagina->modificado = false;
@@ -333,7 +333,7 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
             }
             if (pagina->modificado == true){
                 uint8_t operacion = 61;
-                enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK, operacion);
+                enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK, operacion, token->query_id);
                 t_fs_resp r = worker_recibir_rta_storage(conexion_storage, logger);
                 if (worker_chequear_rta_y_abort_flush(conexion_master, r, logger, token->query_id)) return;
                 pagina->modificado = false;
@@ -359,7 +359,7 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
             }
             if (pagina->modificado == true){
                 uint8_t operacion = 91;
-                enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK, operacion);
+                enviar_pagina_al_storage(conexion_storage, token->file, token->tag, pagina->nro_pagina, memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK, TAM_BLOCK, operacion, token->query_id);
                 t_fs_resp res = worker_recibir_rta_storage(conexion_storage, logger);
                 if (worker_chequear_rta_y_abort_flush(conexion_master, res, logger, token->query_id)) return;
                 pagina->modificado = false;
