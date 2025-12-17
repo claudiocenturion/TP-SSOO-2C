@@ -188,7 +188,7 @@ void* atender_cliente(void* args_ptr) {
             while (1) {
                 recv(*cliente_fd, &nro_pagina, sizeof(uint16_t), MSG_WAITALL);
                 if(nro_pagina != 65534 && nro_pagina != 65535){
-                    enviar_bloque_a_worker(*cliente_fd, inst->file, inst->tag, nro_pagina, logger);
+                    enviar_bloque_a_worker(*cliente_fd, inst->file, inst->tag, nro_pagina, logger,inst->query_id);
                 }
                 if (nro_pagina == 65535) {
                     log_info(logger, "Worker indico fin de solicitudes de paginas");
@@ -335,11 +335,12 @@ void* atender_cliente(void* args_ptr) {
             char* tag = malloc(*tag_len);
             memcpy(tag, list_get(lista, 3), *tag_len);
             int nro_pag = *(int*)list_get(lista, 4);
-            //uint8_t query_id = *(uint8_t*)list_get(lista, 5);
+
+            uint8_t query_id = *(uint8_t*)list_get(lista, 5);
             log_info(logger, "el archivo es %s y el tag es %s y el nro de pagina es %d", file, tag, nro_pag);
             //enviar_pagina_al_storage_desde_marco(*cliente_fd, file, tag, nro_marco);
             usleep(RETARDO_OPERACION * 1000);
-            int resultado_read = enviar_bloque_a_worker(*cliente_fd,file,tag, nro_pag, logger);
+            int resultado_read = enviar_bloque_a_worker(*cliente_fd, file, tag, nro_pag, logger, query_id);
             log_info(logger, "Resultado de la lectura: %d", resultado_read);
             if(resultado_read == -1){
                 uint32_t place_holder = 655;
@@ -376,6 +377,7 @@ void* atender_cliente(void* args_ptr) {
             
             void* contenido_recv = malloc(tam_bloque);
             uint8_t operacion = *(uint8_t*)list_get(lista, 7);
+            uint8_t query_id = *(uint8_t*)list_get(lista, 8);
             log_info(logger, "OPERACION: %d", operacion);
 
             memcpy(contenido_recv, list_get(lista, 6), tam_bloque);
@@ -387,7 +389,7 @@ void* atender_cliente(void* args_ptr) {
             log_info(logger,"[ESCRIBIR_BLOQUE] file=%s tag=%s bloque=%d tam=%d",file_name_recv, tag_recv, bloque_nro, tam_bloque);
             printf("\n");
             usleep(RETARDO_OPERACION * 1000);
-            int resultado = flush_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger, operacion);
+            int resultado = flush_bloque_logico(file_name_recv, tag_recv, bloque_nro, contenido_recv, logger, operacion, query_id);
             log_info(logger, "Resultado de la escritura: %d", resultado);
             if(resultado == -1){
                 uint32_t place_holder = 655;
