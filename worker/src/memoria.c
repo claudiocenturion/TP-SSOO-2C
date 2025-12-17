@@ -386,7 +386,15 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
         t_pagina* pagina = buscar_pagina(tabla_de_paginas, nro_pagina);
         if(pagina == NULL){
             log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d no encontrada" COLOR_RESET, nro_pagina);
-            return 1;
+            pagina = malloc(sizeof(t_pagina));
+            pagina->nro_pagina = nro_pagina;
+            pagina->nro_marco = -1;
+            pagina->presencia = false;
+            pagina->modificado = false;
+            pagina->uso = false;
+            list_add_sorted(tabla_de_paginas, pagina, compare_paginas);
+            printf(COLOR_VERDE "Pagina %d insertada en tabla de paginas" COLOR_RESET, nro_pagina);
+            //return NULL;
         }
         //log_info(logger, COLOR_AMARILLO "DEBUG: Pagina %d: %d" COLOR_RESET, nro_pagina, pagina->nro_marco);
         
