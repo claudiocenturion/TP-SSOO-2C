@@ -335,6 +335,7 @@ void* atender_cliente(void* args_ptr) {
             char* tag = malloc(*tag_len);
             memcpy(tag, list_get(lista, 3), *tag_len);
             int nro_pag = *(int*)list_get(lista, 4);
+            //uint8_t query_id = *(uint8_t*)list_get(lista, 5);
             log_info(logger, "el archivo es %s y el tag es %s y el nro de pagina es %d", file, tag, nro_pag);
             //enviar_pagina_al_storage_desde_marco(*cliente_fd, file, tag, nro_marco);
             usleep(RETARDO_OPERACION * 1000);

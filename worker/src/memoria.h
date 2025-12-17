@@ -60,4 +60,5 @@ void enviar_pagina_al_storage(int conexion_storage, char* file, char* tag, int n
 int reemplazo_clock(t_log* logger, int conexion_storage, uint16_t query_id, char* file, char* tag, int nro_pagina);
 int reemplazo_lru(int conexion_storage, t_log* logger, uint16_t query_id, char* file, char* tag, int nro_pagina);
 int algoritmo_de_reemplazo(int conexion_storage, t_log* logger, uint16_t query_id, char* file, char* tag, int nro_pagina);
+void pedir_pagina_al_storage(int conexion_storage, char* file, char* tag, int nro_pagina, uint8_t query_id);
 #endif

@@ -356,7 +356,7 @@ void enviar_pagina_desde_marco(int conexion_storage,char* file, char* tag, int n
 }
 
 
-void pedir_pagina_al_storage(int conexion_storage, char* file, char* tag, int nro_pagina){
+void pedir_pagina_al_storage(int conexion_storage, char* file, char* tag, int nro_pagina, uint8_t query_id){
     uint16_t op_pedir_pagina = 16;
     t_paquete* paquete = crear_paquete(op_pedir_pagina);
     int len_file = strlen(file) + 1;
@@ -366,6 +366,7 @@ void pedir_pagina_al_storage(int conexion_storage, char* file, char* tag, int nr
     agregar_a_paquete(paquete, &len_tag, sizeof(int));
     agregar_a_paquete(paquete, tag, len_tag);
     agregar_a_paquete(paquete, &nro_pagina, sizeof(int));
+    agregar_a_paquete(paquete, &query_id, sizeof(uint8_t));
     enviar_paquete(paquete, conexion_storage);
     eliminar_paquete(paquete);
 }
@@ -402,7 +403,7 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
             hubo_page_fault = true;
             log_info(logger,COLOR_ROJO "Query <%d>: - Memoria Miss - File: <%s> - Tag: <%s> - Pagina: <%d>" COLOR_RESET, query_id, file, tag, nro_pagina);
 
-            pedir_pagina_al_storage(conexion_storage, file, tag, nro_pagina);
+            pedir_pagina_al_storage(conexion_storage, file, tag, nro_pagina, query_id);
             char buffer_bloque[TAM_BLOCK];
             recv(conexion_storage, buffer_bloque, TAM_BLOCK, MSG_WAITALL);
             
@@ -491,7 +492,7 @@ char* leer_de_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_pagi
             hubo_page_fault = true;
             log_info(logger, COLOR_ROJO "Page fault en pagina %d — solicitando bloque al Storage (READ)" COLOR_RESET, nro_pagina);
 
-            pedir_pagina_al_storage(conexion_storage, file, tag, nro_pagina);
+            pedir_pagina_al_storage(conexion_storage, file, tag, nro_pagina, query_id);
             log_info(logger, "Pagina %d solicitada al Storage (READ)", nro_pagina);
 
             char buffer_bloque[TAM_BLOCK];
