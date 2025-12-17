@@ -236,9 +236,19 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
     }
     else if (strcmp(token->instruccion, "WRITE") == 0){
         t_tabla *tabla_aux = buscar_tabla_de_paginas_por_file_tag(token->file, token->tag);
+        if(tabla_aux == NULL){
+            t_tabla *tabla_de_paginas = malloc(sizeof(t_tabla));
+            tabla_de_paginas->file = strdup(token->file);
+            tabla_de_paginas->tag = strdup(token->tag);
+            tabla_de_paginas->query_id = pcb->id;
+            tabla_de_paginas->tabla_de_paginas = list_create();
+            list_add(lista_de_tabla_de_paginas, tabla_de_paginas);
+            tabla_aux = tabla_de_paginas;
+        }
         int resultado =escribir_contenido_en_memoria(logger, conexion_storage, tabla_aux->tabla_de_paginas, atoi(token->direccion), token->contenido, token->file, token->tag, pcb->id);
         int nro_pagina = obtener_nro_pagina(atoi(token->direccion), TAM_BLOCK);
         t_pagina *pagina = buscar_pagina(tabla_aux->tabla_de_paginas, nro_pagina);
+        
         int desplazamiento = obtener_desplazamiento(atoi(token->direccion), TAM_BLOCK);
         int direccion_fisica = pagina->nro_marco * TAM_BLOCK + desplazamiento;
         log_info(logger, COLOR_VERDE "Query <%d>: Acción: <ESCRIBIR> - Dirección Física: <%d> - Valor: <%s>" COLOR_RESET, pcb->id, direccion_fisica, token->contenido);
