@@ -434,6 +434,7 @@ int escribir_contenido_en_memoria(t_log* logger, int conexion_storage, t_list* t
             tabla_de_marcos[marco_libre].modificado = true;
             tabla_de_marcos[marco_libre].uso = true;
             log_info(logger, "Query <%d>: - Memoria Add - File: <%s> - Tag: <%s> - Pagina: <%d> - Marco: <%d>",query_id, file, tag, nro_pagina, marco_libre);
+            log_info(logger,"Query <%d> : Se asigna el Marco: <%d> a la Página: <%d> perteneciente al - File: <%s> - Tag: <%s>", query_id, pagina->nro_marco, pagina->nro_pagina, file, tag);
         }
         void* destino = memoria->memoria_interna + pagina->nro_marco * TAM_BLOCK + desplazamiento;
         usleep(RETARDO_MEMORIA * 1000);
@@ -549,6 +550,7 @@ char* leer_de_memoria(t_log* logger, int conexion_storage, t_list* tabla_de_pagi
         nro_pagina++;
         desplazamiento = 0;
         log_info(logger, "Query <%d>: - Memoria Add - File: <%s> - Tag: <%s> - Pagina: <%d> - Marco: <%d>",query_id, file, tag, nro_pagina, pagina->nro_marco);
+        log_info(logger,"Query <%d> : Se asigna el Marco: <%d> a la Página: <%d> perteneciente al - File: <%s> - Tag: <%s>", query_id, pagina->nro_marco, pagina->nro_pagina, file, tag);
     }
 
     resultado[cantidad] = '\0';

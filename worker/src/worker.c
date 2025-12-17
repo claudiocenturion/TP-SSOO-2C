@@ -74,7 +74,7 @@ void ejecutar_instrucciones(probando *token, int conexion_storage, int conexion_
 
 
 void flush_por_desalojo(PCB *pcb, int conexion_storage, t_log *logger){
-    log_info(logger, COLOR_ROJO "INICIANDO FLUSH POR DESALOJO de Query %d" COLOR_RESET, pcb->id);
+    //log_info(logger, COLOR_ROJO "INICIANDO FLUSH POR DESALOJO de Query %d" COLOR_RESET, pcb->id);
     for (int i = 0; i < list_size(lista_de_tabla_de_paginas); i++){
         t_tabla *tabla = list_get(lista_de_tabla_de_paginas, i);
         if (tabla->query_id != pcb->id){
@@ -96,7 +96,7 @@ void flush_por_desalojo(PCB *pcb, int conexion_storage, t_log *logger){
             }
         }
     }
-    log_info(logger, COLOR_VERDE "FLUSH POR DESALOJO COMPLETADO para Query %d" COLOR_RESET, pcb->id);
+   // log_info(logger, COLOR_VERDE "FLUSH POR DESALOJO COMPLETADO para Query %d" COLOR_RESET, pcb->id);
 }
 
 void leer_archivo_query(PCB *query_ejecutar, t_log *logger, int conexion_master, int conexion_storage){
